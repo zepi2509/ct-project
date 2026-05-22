@@ -113,14 +113,14 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                         ${projects.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project?.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
                     </select>
                 </label>
-                <form id="project-form" style="display: grid; gap: 0.75rem; grid-template-columns: 1fr 2fr auto; align-items: end;">
-                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" style="${inputStyle()}" /></label>
-                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" style="${inputStyle()}" /></label>
-                    <button style="${buttonStyle()}">${project ? 'Update project' : 'Create project'}</button>
+                <form id="project-form" class="ct-projects-responsive-grid" style="display: grid; gap: 0.75rem; grid-template-columns: 1fr 2fr auto; align-items: end;" aria-label="Project details">
+                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" autocomplete="off" style="${inputStyle()}" /></label>
+                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" autocomplete="off" style="${inputStyle()}" /></label>
+                    <button type="submit" style="${buttonStyle()}">${project ? 'Update project' : 'Create project'}</button>
                 </form>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <button id="new-project" style="${buttonStyle('#16a34a')}">Create new project</button>
-                    <button id="archive-project" ${!project ? 'disabled' : ''} style="${buttonStyle('#dc2626')}">Archive selected project</button>
+                    <button id="new-project" type="button" style="${buttonStyle('#16a34a')}">Create new project</button>
+                    <button id="archive-project" type="button" ${!project ? 'disabled' : ''} style="${buttonStyle('#dc2626')}">Archive selected project</button>
                 </div>
             </div>
         `);
@@ -130,18 +130,18 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         return renderPanel('Board columns', `
             <div style="display: grid; gap: 0.75rem;">
                 ${columns.map((column, index) => `
-                    <div data-column-id="${escapeHtml(column.id)}" style="display: grid; grid-template-columns: 1fr 110px 130px auto auto; gap: 0.5rem; align-items: center;">
-                        <input data-field="name" value="${escapeHtml(column.name)}" style="${inputStyle()}" />
-                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" style="height: 2.45rem;" />
-                        <label style="font-size: 0.85rem;"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} /> Done</label>
-                        <button data-action="column-up" ${index === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑</button>
-                        <button data-action="column-down" ${index === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">↓</button>
+                    <div data-column-id="${escapeHtml(column.id)}" class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: 1fr 110px 130px auto auto; gap: 0.5rem; align-items: center;">
+                        <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Column name for ${escapeHtml(column.name)}" style="${inputStyle()}" />
+                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" style="height: 2.45rem;" />
+                        <label style="font-size: 0.85rem;"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} /> Done column</label>
+                        <button type="button" data-action="column-up" aria-label="Move ${escapeHtml(column.name)} column left" ${index === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑</button>
+                        <button type="button" data-action="column-down" aria-label="Move ${escapeHtml(column.name)} column right" ${index === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">↓</button>
                     </div>
                 `).join('')}
-                <form id="column-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <input id="column-name" required maxlength="80" placeholder="New column" style="${inputStyle('220px')}" />
-                    <input id="column-color" type="color" value="#64748b" style="height: 2.45rem;" />
-                    <button style="${buttonStyle('#16a34a')}">Add column</button>
+                <form id="column-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Add board column">
+                    <input id="column-name" required maxlength="80" placeholder="New column" aria-label="New column name" style="${inputStyle('220px')}" />
+                    <input id="column-color" type="color" value="#64748b" aria-label="New column color" style="height: 2.45rem;" />
+                    <button type="submit" style="${buttonStyle('#16a34a')}">Add column</button>
                 </form>
             </div>
         `);
@@ -151,23 +151,23 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         return renderPanel('Labels', `
             <div style="display: grid; gap: 0.75rem;">
                 ${labels.map((label) => `
-                    <div data-label-id="${escapeHtml(label.id)}" style="display: grid; grid-template-columns: 1fr 110px auto; gap: 0.5rem; align-items: center;">
-                        <input data-field="name" value="${escapeHtml(label.name)}" style="${inputStyle()}" />
-                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" style="height: 2.45rem;" />
-                        <button data-action="delete-label" style="${buttonStyle('#dc2626')}">Delete</button>
+                    <div data-label-id="${escapeHtml(label.id)}" class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: 1fr 110px auto; gap: 0.5rem; align-items: center;">
+                        <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Label name for ${escapeHtml(label.name)}" style="${inputStyle()}" />
+                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" aria-label="Label color for ${escapeHtml(label.name)}" style="height: 2.45rem;" />
+                        <button type="button" data-action="delete-label" aria-label="Delete ${escapeHtml(label.name)} label" style="${buttonStyle('#dc2626')}">Delete</button>
                     </div>
                 `).join('') || '<p style="margin: 0; color: #64748b;">No labels yet.</p>'}
-                <form id="label-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <input id="label-name" required maxlength="60" placeholder="New label" style="${inputStyle('220px')}" />
-                    <input id="label-color" type="color" value="#2563eb" style="height: 2.45rem;" />
-                    <button style="${buttonStyle('#16a34a')}">Add label</button>
+                <form id="label-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Add label">
+                    <input id="label-name" required maxlength="60" placeholder="New label" aria-label="New label name" style="${inputStyle('220px')}" />
+                    <input id="label-color" type="color" value="#2563eb" aria-label="New label color" style="height: 2.45rem;" />
+                    <button type="submit" style="${buttonStyle('#16a34a')}">Add label</button>
                 </form>
             </div>
         `);
     }
 
     function renderPanel(title: string, body: string): string {
-        return `<section style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);"><h2 style="margin: 0 0 1rem; font-size: 1.15rem;">${escapeHtml(title)}</h2>${body}</section>`;
+        return `<section aria-labelledby="panel-${slugify(title)}" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);"><h2 id="panel-${slugify(title)}" style="margin: 0 0 1rem; font-size: 1.15rem;">${escapeHtml(title)}</h2>${body}</section>`;
     }
 
     function attachEventHandlers(project: Project | undefined, board: Board | undefined, columns: KanbanColumn[]) {
@@ -240,7 +240,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     }
 
     async function archiveProject(project: Project | undefined) {
-        if (!data || !project || !confirm(`Archive project "${project.name}"? Cards remain stored but hidden from active views.`)) return;
+        if (!data || !project || !confirm(`Archive project "${project.name}"? Its cards remain stored but will be hidden from active board and appointment views.`)) return;
         project.archived = true;
         project.updatedAt = new Date().toISOString();
         selectedProjectId = activeProjects().find((item) => item.id !== project.id)?.id ?? '';
@@ -299,7 +299,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     }
 
     async function deleteLabel(labelId: string) {
-        if (!data || !confirm('Delete this label? It will be removed from existing cards.')) return;
+        if (!data || !confirm('Delete this label? It will be removed from every existing card that uses it.')) return;
         data.labels = data.labels.filter((label) => label.id !== labelId);
         data.cards.forEach((card) => { card.labelIds = card.labelIds.filter((id) => id !== labelId); });
         await persist(data, 'Label deleted');
@@ -320,7 +320,11 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     }
 
     function buttonStyle(color = '#2563eb'): string {
-        return `padding: 0.62rem 0.9rem; border: 1px solid ${color}; border-radius: 8px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer;`;
+        return `padding: 0.62rem 0.9rem; border: 1px solid ${color}; border-radius: 8px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; transition: background 120ms ease, opacity 120ms ease;`;
+    }
+
+    function slugify(value: string): string {
+        return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     }
 
     function createId(prefix: string): string {

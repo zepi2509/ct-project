@@ -86,21 +86,23 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
         const columns = boardColumns(board.id);
         const labels = projectLabels(project.id);
         const content = `
-            <section style="display: flex; gap: 1rem; justify-content: space-between; align-items: end; margin-bottom: 1rem; flex-wrap: wrap;">
+            <section class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: 1rem; justify-content: space-between; align-items: end; margin-bottom: 1rem;">
                 <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">
                     Project
-                    <select id="project-select" style="min-width: 240px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;">
+                    <select id="project-select" aria-label="Select active project" style="min-width: 240px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;">
                         ${data.projects.filter((item) => !item.archived).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
                     </select>
                 </label>
-                <form id="create-card-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <input id="new-card-title" required maxlength="120" placeholder="New card title" style="min-width: 260px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
-                    <button style="padding: 0.65rem 1rem; border: 0; border-radius: 8px; background: #2563eb; color: white; font-weight: 700; cursor: pointer;">Create card</button>
+                <form id="create-card-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Create a card">
+                    <input id="new-card-title" required maxlength="120" placeholder="New card title" aria-label="New card title" style="min-width: 260px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+                    <button type="submit" ${columns.length ? '' : 'disabled'} style="padding: 0.65rem 1rem; border: 0; border-radius: 8px; background: #2563eb; color: white; font-weight: 700; cursor: pointer;">Create card</button>
                 </form>
             </section>
-            <section style="display: grid; grid-template-columns: repeat(${Math.max(columns.length, 1)}, minmax(240px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem;">
-                ${columns.map((column, columnIndex) => renderColumn(column, columns, columnIndex, labels)).join('')}
-            </section>
+            ${columns.length ? `
+                <section aria-label="Kanban board columns" style="display: grid; grid-template-columns: repeat(${Math.max(columns.length, 1)}, minmax(240px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem;">
+                    ${columns.map((column, columnIndex) => renderColumn(column, columns, columnIndex, labels)).join('')}
+                </section>
+            ` : renderStatusCard('No columns configured for this board', 'empty', 'Open admin settings to add workflow columns before creating cards.')}
         `;
 
         element.innerHTML = renderPageShell(project.name, project.description || 'Track cards across board columns.', content);
@@ -110,10 +112,10 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     function renderColumn(column: KanbanColumn, columns: KanbanColumn[], columnIndex: number, labels: Label[]): string {
         const cards = columnCards(column.id);
         return `
-            <article data-column-id="${escapeHtml(column.id)}" style="min-width: 240px; background: #f1f5f9; border: 1px solid #e2e8f0; border-top: 4px solid ${escapeHtml(column.color)}; border-radius: 12px; padding: 0.75rem;">
-                <h2 style="display: flex; justify-content: space-between; align-items: center; margin: 0 0 0.75rem; font-size: 1rem; color: #0f172a;">
+            <article data-column-id="${escapeHtml(column.id)}" role="region" aria-labelledby="column-${escapeHtml(column.id)}" style="min-width: 240px; background: #f1f5f9; border: 1px solid #e2e8f0; border-top: 4px solid ${escapeHtml(column.color)}; border-radius: 12px; padding: 0.75rem;">
+                <h2 id="column-${escapeHtml(column.id)}" style="display: flex; justify-content: space-between; align-items: center; margin: 0 0 0.75rem; font-size: 1rem; color: #0f172a;">
                     <span>${escapeHtml(column.name)}</span>
-                    <span style="font-size: 0.8rem; color: #64748b;">${cards.length}</span>
+                    <span aria-label="${cards.length} cards" style="font-size: 0.8rem; color: #64748b;">${cards.length}</span>
                 </h2>
                 <div style="display: grid; gap: 0.75rem;">
                     ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : `<div style="padding: 1rem; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b; text-align: center; background: #fff;">No cards</div>`}
@@ -125,8 +127,8 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     function renderCard(card: Card, labels: Label[], columns: KanbanColumn[], columnIndex: number, cardIndex: number, columnCardCount: number): string {
         const cardLabels = labels.filter((label) => card.labelIds.includes(label.id));
         return `
-            <article data-card-id="${escapeHtml(card.id)}" draggable="true" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);">
-                <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">${escapeHtml(card.title)}</h3>
+            <article data-card-id="${escapeHtml(card.id)}" draggable="true" tabindex="0" aria-labelledby="card-${escapeHtml(card.id)}" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);">
+                <h3 id="card-${escapeHtml(card.id)}" style="margin: 0 0 0.5rem; font-size: 1rem;">${escapeHtml(card.title)}</h3>
                 ${card.description ? `<p style="margin: 0 0 0.75rem; color: #475569; font-size: 0.9rem; white-space: pre-wrap;">${escapeHtml(card.description)}</p>` : ''}
                 <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
                     ${cardLabels.map((label) => `<span style="background: ${escapeHtml(label.color)}; color: white; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem; font-weight: 700;">${escapeHtml(label.name)}</span>`).join('')}
@@ -134,19 +136,19 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                     ${card.assigneePersonId ? `<span style="background: #f1f5f9; color: #334155; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem;">Person #${card.assigneePersonId}</span>` : ''}
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem;">
-                    <button data-action="move-left" ${columnIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">← Move</button>
-                    <button data-action="move-right" ${columnIndex === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">Move →</button>
-                    <button data-action="move-up" ${cardIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑ Order</button>
-                    <button data-action="move-down" ${cardIndex === columnCardCount - 1 ? 'disabled' : ''} style="${buttonStyle()}">Order ↓</button>
-                    <button data-action="edit" style="${buttonStyle('#475569')}">Edit</button>
-                    <button data-action="archive" style="${buttonStyle('#dc2626')}">Archive</button>
+                    <button type="button" data-action="move-left" aria-label="Move ${escapeHtml(card.title)} to previous column" ${columnIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">← Move</button>
+                    <button type="button" data-action="move-right" aria-label="Move ${escapeHtml(card.title)} to next column" ${columnIndex === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">Move →</button>
+                    <button type="button" data-action="move-up" aria-label="Move ${escapeHtml(card.title)} up in this column" ${cardIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑ Order</button>
+                    <button type="button" data-action="move-down" aria-label="Move ${escapeHtml(card.title)} down in this column" ${cardIndex === columnCardCount - 1 ? 'disabled' : ''} style="${buttonStyle()}">Order ↓</button>
+                    <button type="button" data-action="edit" aria-label="Edit ${escapeHtml(card.title)}" style="${buttonStyle('#475569')}">Edit</button>
+                    <button type="button" data-action="archive" aria-label="Archive ${escapeHtml(card.title)}" style="${buttonStyle('#dc2626')}">Archive</button>
                 </div>
             </article>
         `;
     }
 
     function buttonStyle(color = '#2563eb'): string {
-        return `padding: 0.4rem; border: 1px solid ${color}; border-radius: 7px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; disabled: opacity(0.5);`;
+        return `padding: 0.4rem; border: 1px solid ${color}; border-radius: 7px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; transition: background 120ms ease, opacity 120ms ease;`;
     }
 
     function attachEventHandlers(columns: KanbanColumn[], labels: Label[], board: Board, project: Project) {
@@ -161,6 +163,7 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
             const title = input?.value.trim();
             if (!title || !data) return;
             const firstColumn = columns[0];
+            if (!firstColumn) return;
             const now = new Date().toISOString();
             data.cards.push({
                 id: createId('card'),
@@ -213,7 +216,7 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
         if (action === 'move-right' && columnIndex < columns.length - 1) await moveCardToColumn(cardId, columns[columnIndex + 1].id);
         if (action === 'move-up') await moveCardWithinColumn(cardId, -1);
         if (action === 'move-down') await moveCardWithinColumn(cardId, 1);
-        if (action === 'archive' && confirm(`Archive "${card.title}"?`)) {
+        if (action === 'archive' && confirm(`Archive card "${card.title}"? It will be hidden from active board views but kept in storage.`)) {
             card.archived = true;
             card.updatedAt = new Date().toISOString();
             await persist(reorderAll(data));

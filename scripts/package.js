@@ -65,6 +65,11 @@ if (!fs.existsSync(distManifest)) {
 }
 console.log('✓ manifest.json found in dist/');
 
+if (fs.existsSync(archivePath)) {
+    fs.rmSync(archivePath, { force: true });
+    console.log('✓ Removed existing archive before packaging');
+}
+
 try {
     // Create ZIP archive using system zip command
     const zipCommand = `cd "${rootDir}" && zip -r "${archivePath}" dist/ -x "*.map" "*.DS_Store"`;
