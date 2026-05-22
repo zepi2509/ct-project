@@ -27,6 +27,19 @@ implementation             -> working tree changes
 
 Each RPIV skill produces an artifact intended to feed the next skill. Jump into the pipeline at a later stage only when the required input artifact already exists.
 
+## Mandatory Cycle Behavior
+
+When the user says "start the next cycle", "continue", "implement the next phase", or similar:
+
+1. Treat the request as an RPIV workflow command, not as permission to code directly.
+2. Identify and state the active `.rpiv/` artifact that drives the work.
+3. Determine the next phase/slice from that artifact and keep the scope limited to that phase/slice.
+4. Invoke the appropriate RPIV skill workflow whenever available, especially `implement` for execution and `validate` after execution.
+5. If a needed skill is unavailable in the current session, pause and say so before proceeding; do not silently substitute an ad hoc workflow.
+6. After implementation, run the phase success criteria and produce/update the expected RPIV validation or review artifact before claiming the cycle is complete.
+
+Do not manually infer a phase, edit code, and only report a build result when an RPIV artifact or skill workflow is expected.
+
 ## Current Product Plan
 
 The migrated project plan lives at:
@@ -78,16 +91,20 @@ Use `revise` instead of editing a plan ad hoc when new constraints appear after 
 Before coding:
 
 - Identify the active RPIV artifact driving the work.
+- Confirm the request is at the correct pipeline stage; if not, run the missing upstream RPIV skill first.
 - If no suitable artifact exists for a non-trivial feature, create one with the appropriate RPIV skill first.
 - For major features, prefer the full pipeline: `discover -> research -> design -> plan -> implement -> validate`.
 - Keep implementation scoped to the current artifact phase or slice.
+- Do not begin code edits for planned work until the active RPIV phase/slice is explicit.
 
 During implementation:
 
 - Execute the active plan phase exactly and keep phase boundaries clear.
 - Keep changes focused and reviewable.
+- Record deviations, blockers, and newly discovered constraints in the relevant RPIV artifact or use `revise`.
 - Run relevant validation commands before claiming completion.
 - If new constraints invalidate the plan, use `revise` rather than silently changing direction.
+- End each implementation cycle by running `validate` or documenting why validation could not be completed.
 
 Expected validation examples:
 
