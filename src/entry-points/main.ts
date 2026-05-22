@@ -1,230 +1,289 @@
 import type { EntryPoint } from '../lib/main';
 import type { MainModuleData } from '@churchtools/extension-points/main';
-import type { Status } from '../utils/ct-types';
-import { getModule, getCustomDataCategory, getCustomDataValues } from '../utils/kv-store';
+import type { Board, Card, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
+import { KanbanStorageService } from '../services/kanban-storage';
+import { escapeHtml, renderPageShell, renderStatusCard } from '../ui/status';
 
-/**
- * Main Module Entry Point
- *
- * Dashboard showing person statistics per status.
- * Demonstrates:
- * - Fetching data from ChurchTools API
- * - Using settings from key-value store (background color)
- */
+const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
+    console.log('[Main] Initializing Kanban board');
 
-interface StatusStats {
-    status: Status;
-    count: number;
-}
-
-interface BackgroundColorSetting {
-    key: string;
-    value: string;
-}
-
-const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, churchtoolsClient, KEY }) => {
-    console.log('[Main] Initializing');
-
-    let backgroundColor = '#ffffff'; // Default fallback
-    let statistics: StatusStats[] = [];
+    const storage = new KanbanStorageService(KEY);
+    let data: KanbanData | null = null;
+    let selectedProjectId = '';
     let isLoading = true;
     let errorMessage = '';
 
-    // Initialize and load data
     async function initialize() {
         try {
             isLoading = true;
             render();
-
-            // Load background color from settings
-            await loadBackgroundColor();
-
-            // Load person statistics
-            await loadStatistics();
-
+            data = await storage.load();
+            selectedProjectId = data.projects.find((project) => !project.archived)?.id ?? data.projects[0]?.id ?? '';
             isLoading = false;
             errorMessage = '';
             render();
         } catch (error) {
             console.error('[Main] Initialization error:', error);
             isLoading = false;
-            errorMessage = error instanceof Error ? error.message : 'Failed to initialize';
+            errorMessage = error instanceof Error ? error.message : 'Failed to initialize Kanban board';
             render();
         }
     }
 
-    // Load background color from key-value store
-    async function loadBackgroundColor(): Promise<void> {
-        try {
-            // Get extension module
-            const extensionModule = await getModule(KEY);
-
-            // Find settings category
-            const settingsCategory = await getCustomDataCategory<object>('settings');
-            if (!settingsCategory) {
-                console.log('[Main] No settings category found, using default background');
-                return;
-            }
-
-            // Get values
-            const values = await getCustomDataValues<BackgroundColorSetting>(
-                settingsCategory.id,
-                extensionModule.id
-            );
-
-            // Find backgroundColor value
-            const bgColorValue = values.find((v) => v.key === 'backgroundColor');
-
-            if (bgColorValue) {
-                backgroundColor = bgColorValue.value || '#ffffff';
-                console.log('[Main] Loaded background color:', backgroundColor);
-            }
-        } catch (error) {
-            console.log('[Main] Could not load background color, using default:', error);
-            // Fallback to white if settings not found
-            backgroundColor = '#ffffff';
-        }
+    async function persist(nextData = data): Promise<void> {
+        if (!nextData) return;
+        data = nextData;
+        await storage.save(nextData);
+        render();
     }
 
-    // Load person statistics per status
-    async function loadStatistics(): Promise<void> {
-        // Get all statuses
-        const statuses = await churchtoolsClient.get<Status[]>('/statuses');
-        console.log('[Main] Loaded statuses:', statuses.length);
-
-        // Fetch person count for each status
-        const statsPromises = statuses.map(async (status) => {
-            try {
-                const response = await churchtoolsClient.get<any>(
-                    `/persons?status_ids[]=${status.id}&page=1&limit=1`,
-                    undefined,
-                    true
-                );
-                return {
-                    status,
-                    count: response.data.meta.pagination.total,
-                };
-            } catch (error) {
-                console.error(`[Main] Failed to load count for status ${status.id}:`, error);
-                return {
-                    status,
-                    count: 0,
-                };
-            }
-        });
-
-        statistics = await Promise.all(statsPromises);
-        console.log('[Main] Loaded statistics:', statistics);
+    function activeProject(): Project | undefined {
+        return data?.projects.find((project) => project.id === selectedProjectId && !project.archived)
+            ?? data?.projects.find((project) => !project.archived);
     }
 
-    // Render UI
+    function activeBoard(projectId: string): Board | undefined {
+        return data?.boards.find((board) => board.projectId === projectId);
+    }
+
+    function boardColumns(boardId: string): KanbanColumn[] {
+        return [...(data?.columns.filter((column) => column.boardId === boardId) ?? [])]
+            .sort((a, b) => a.order - b.order);
+    }
+
+    function columnCards(columnId: string): Card[] {
+        return [...(data?.cards.filter((card) => card.columnId === columnId && !card.archived) ?? [])]
+            .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    }
+
+    function projectLabels(projectId: string): Label[] {
+        return data?.labels.filter((label) => label.projectId === projectId) ?? [];
+    }
+
     function render() {
-        element.innerHTML = `
-            <div style="min-height: 100vh; background: ${backgroundColor}; padding: 2rem;">
-                <div style="max-width: 1200px; margin: 0 auto;">
-                    <!-- Header -->
-                    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                        <h1 style="margin: 0 0 0.5rem 0; font-size: 1.8rem; color: #333;">Person Statistics Dashboard</h1>
-                        <p style="margin: 0; color: #666; font-size: 0.95rem;">
-                            Overview of persons by status
-                        </p>
-                    </div>
+        if (isLoading) {
+            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Loading board...'));
+            return;
+        }
 
-                    ${
-                        isLoading
-                            ? `
-                        <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 3rem; text-align: center; color: #666;">
-                            <div style="font-size: 2rem; margin-bottom: 1rem;">⏳</div>
-                            <p style="margin: 0;">Loading statistics...</p>
-                        </div>
-                    `
-                            : errorMessage
-                              ? `
-                        <div style="background: #fff; border: 1px solid #fcc; border-radius: 8px; padding: 1.5rem; color: #c00;">
-                            <strong>Error:</strong> ${errorMessage}
-                        </div>
-                    `
-                              : `
-                        <!-- Statistics Grid -->
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem;">
-                            ${statistics
-                                .map(
-                                    (stat) => `
-                                <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: transform 0.2s, box-shadow 0.2s;"
-                                     onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.15)';"
-                                     onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 1px 3px rgba(0,0,0,0.1)';">
-                                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.75rem;">
-                                        <h3 style="margin: 0; font-size: 1rem; color: #555; font-weight: 500;">${stat.status.nameTranslated || stat.status.name}</h3>
-                                        <span style="background: ${stat.status.isMember ? '#d4edda' : '#f8f9fa'}; color: ${stat.status.isMember ? '#155724' : '#666'}; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.7rem; font-weight: 600;">
-                                            ${stat.status.shorty}
-                                        </span>
-                                    </div>
-                                    <div style="font-size: 2.5rem; font-weight: 700; color: #007bff; margin: 0.5rem 0;">
-                                        ${stat.count.toLocaleString()}
-                                    </div>
-                                    <div style="font-size: 0.85rem; color: #999;">
-                                        ${stat.count === 1 ? 'person' : 'persons'}
-                                        ${stat.status.isMember ? ' • <span style="color: #155724;">Member</span>' : ''}
-                                    </div>
-                                </div>
-                            `
-                                )
-                                .join('')}
-                        </div>
+        if (errorMessage) {
+            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Unable to load board', 'error', errorMessage));
+            return;
+        }
 
-                        <!-- Summary -->
-                        <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin-top: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                            <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem; color: #333;">Summary</h3>
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-                                <div>
-                                    <div style="color: #666; font-size: 0.85rem; margin-bottom: 0.25rem;">Total Persons</div>
-                                    <div style="font-size: 1.5rem; font-weight: 700; color: #007bff;">
-                                        ${statistics.reduce((sum, stat) => sum + stat.count, 0).toLocaleString()}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="color: #666; font-size: 0.85rem; margin-bottom: 0.25rem;">Total Statuses</div>
-                                    <div style="font-size: 1.5rem; font-weight: 700; color: #28a745;">
-                                        ${statistics.length}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="color: #666; font-size: 0.85rem; margin-bottom: 0.25rem;">Members</div>
-                                    <div style="font-size: 1.5rem; font-weight: 700; color: #155724;">
-                                        ${statistics
-                                            .filter((stat) => stat.status.isMember)
-                                            .reduce((sum, stat) => sum + stat.count, 0)
-                                            .toLocaleString()}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+        const project = activeProject();
+        if (!data || !project) {
+            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No active projects found', 'empty', 'Open admin settings to create a project.'));
+            return;
+        }
 
-                        <!-- Info Box -->
-                        <div style="margin-top: 1.5rem; padding: 1rem; background: #f8f9fa; border-left: 4px solid #007bff; border-radius: 4px;">
-                            <p style="margin: 0; font-size: 0.9rem; color: #666;">
-                                <strong>Background Color:</strong> This view uses the background color configured in the admin settings.
-                                Current value: <code style="background: #fff; padding: 0.2rem 0.4rem; border-radius: 3px; font-family: monospace;">${backgroundColor}</code>
-                            </p>
-                        </div>
-                    `
-                    }
+        const board = activeBoard(project.id);
+        if (!board) {
+            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No board found for this project', 'empty'));
+            return;
+        }
+
+        const columns = boardColumns(board.id);
+        const labels = projectLabels(project.id);
+        const content = `
+            <section style="display: flex; gap: 1rem; justify-content: space-between; align-items: end; margin-bottom: 1rem; flex-wrap: wrap;">
+                <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">
+                    Project
+                    <select id="project-select" style="min-width: 240px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;">
+                        ${data.projects.filter((item) => !item.archived).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
+                    </select>
+                </label>
+                <form id="create-card-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <input id="new-card-title" required maxlength="120" placeholder="New card title" style="min-width: 260px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+                    <button style="padding: 0.65rem 1rem; border: 0; border-radius: 8px; background: #2563eb; color: white; font-weight: 700; cursor: pointer;">Create card</button>
+                </form>
+            </section>
+            <section style="display: grid; grid-template-columns: repeat(${Math.max(columns.length, 1)}, minmax(240px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem;">
+                ${columns.map((column, columnIndex) => renderColumn(column, columns, columnIndex, labels)).join('')}
+            </section>
+        `;
+
+        element.innerHTML = renderPageShell(project.name, project.description || 'Track cards across board columns.', content);
+        attachEventHandlers(columns, labels, board, project);
+    }
+
+    function renderColumn(column: KanbanColumn, columns: KanbanColumn[], columnIndex: number, labels: Label[]): string {
+        const cards = columnCards(column.id);
+        return `
+            <article data-column-id="${escapeHtml(column.id)}" style="min-width: 240px; background: #f1f5f9; border: 1px solid #e2e8f0; border-top: 4px solid ${escapeHtml(column.color)}; border-radius: 12px; padding: 0.75rem;">
+                <h2 style="display: flex; justify-content: space-between; align-items: center; margin: 0 0 0.75rem; font-size: 1rem; color: #0f172a;">
+                    <span>${escapeHtml(column.name)}</span>
+                    <span style="font-size: 0.8rem; color: #64748b;">${cards.length}</span>
+                </h2>
+                <div style="display: grid; gap: 0.75rem;">
+                    ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : `<div style="padding: 1rem; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b; text-align: center; background: #fff;">No cards</div>`}
                 </div>
-            </div>
+            </article>
         `;
     }
 
-    // Initialize on load
+    function renderCard(card: Card, labels: Label[], columns: KanbanColumn[], columnIndex: number, cardIndex: number, columnCardCount: number): string {
+        const cardLabels = labels.filter((label) => card.labelIds.includes(label.id));
+        return `
+            <article data-card-id="${escapeHtml(card.id)}" draggable="true" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);">
+                <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">${escapeHtml(card.title)}</h3>
+                ${card.description ? `<p style="margin: 0 0 0.75rem; color: #475569; font-size: 0.9rem; white-space: pre-wrap;">${escapeHtml(card.description)}</p>` : ''}
+                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                    ${cardLabels.map((label) => `<span style="background: ${escapeHtml(label.color)}; color: white; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem; font-weight: 700;">${escapeHtml(label.name)}</span>`).join('')}
+                    ${card.dueDate ? `<span style="background: #e0f2fe; color: #075985; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem;">Due ${escapeHtml(card.dueDate)}</span>` : ''}
+                    ${card.assigneePersonId ? `<span style="background: #f1f5f9; color: #334155; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem;">Person #${card.assigneePersonId}</span>` : ''}
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem;">
+                    <button data-action="move-left" ${columnIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">← Move</button>
+                    <button data-action="move-right" ${columnIndex === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">Move →</button>
+                    <button data-action="move-up" ${cardIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑ Order</button>
+                    <button data-action="move-down" ${cardIndex === columnCardCount - 1 ? 'disabled' : ''} style="${buttonStyle()}">Order ↓</button>
+                    <button data-action="edit" style="${buttonStyle('#475569')}">Edit</button>
+                    <button data-action="archive" style="${buttonStyle('#dc2626')}">Archive</button>
+                </div>
+            </article>
+        `;
+    }
+
+    function buttonStyle(color = '#2563eb'): string {
+        return `padding: 0.4rem; border: 1px solid ${color}; border-radius: 7px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; disabled: opacity(0.5);`;
+    }
+
+    function attachEventHandlers(columns: KanbanColumn[], labels: Label[], board: Board, project: Project) {
+        element.querySelector('#project-select')?.addEventListener('change', (event) => {
+            selectedProjectId = (event.target as HTMLSelectElement).value;
+            render();
+        });
+
+        element.querySelector('#create-card-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const input = element.querySelector('#new-card-title') as HTMLInputElement | null;
+            const title = input?.value.trim();
+            if (!title || !data) return;
+            const firstColumn = columns[0];
+            const now = new Date().toISOString();
+            data.cards.push({
+                id: createId('card'),
+                projectId: project.id,
+                boardId: board.id,
+                columnId: firstColumn.id,
+                title,
+                description: '',
+                assigneePersonId: null,
+                dueDate: null,
+                labelIds: [],
+                churchToolsContext: null,
+                order: columnCards(firstColumn.id).length,
+                createdAt: now,
+                updatedAt: now,
+                completedAt: null,
+                archived: false,
+            });
+            await persist();
+        });
+
+        element.querySelectorAll('[data-card-id]').forEach((cardElement) => {
+            const cardId = (cardElement as HTMLElement).dataset.cardId!;
+            cardElement.addEventListener('dragstart', (event) => {
+                (event as DragEvent).dataTransfer?.setData('text/plain', cardId);
+            });
+            cardElement.querySelectorAll('[data-action]').forEach((button) => {
+                button.addEventListener('click', async () => handleCardAction(cardId, (button as HTMLElement).dataset.action!, columns, labels));
+            });
+        });
+
+        element.querySelectorAll('[data-column-id]').forEach((columnElement) => {
+            columnElement.addEventListener('dragover', (event) => event.preventDefault());
+            columnElement.addEventListener('drop', async (event) => {
+                event.preventDefault();
+                const cardId = (event as DragEvent).dataTransfer?.getData('text/plain');
+                const columnId = (columnElement as HTMLElement).dataset.columnId;
+                if (cardId && columnId) await moveCardToColumn(cardId, columnId);
+            });
+        });
+    }
+
+    async function handleCardAction(cardId: string, action: string, columns: KanbanColumn[], labels: Label[]) {
+        if (!data) return;
+        const card = data.cards.find((item) => item.id === cardId);
+        if (!card) return;
+        const columnIndex = columns.findIndex((column) => column.id === card.columnId);
+
+        if (action === 'move-left' && columnIndex > 0) await moveCardToColumn(cardId, columns[columnIndex - 1].id);
+        if (action === 'move-right' && columnIndex < columns.length - 1) await moveCardToColumn(cardId, columns[columnIndex + 1].id);
+        if (action === 'move-up') await moveCardWithinColumn(cardId, -1);
+        if (action === 'move-down') await moveCardWithinColumn(cardId, 1);
+        if (action === 'archive' && confirm(`Archive "${card.title}"?`)) {
+            card.archived = true;
+            card.updatedAt = new Date().toISOString();
+            await persist(reorderAll(data));
+        }
+        if (action === 'edit') await editCard(card, labels);
+    }
+
+    async function editCard(card: Card, labels: Label[]) {
+        if (!data) return;
+        const title = prompt('Card title', card.title)?.trim();
+        if (!title) return;
+        const description = prompt('Description', card.description) ?? card.description;
+        const assigneeRaw = prompt('Assignee person ID (blank for none)', card.assigneePersonId ? String(card.assigneePersonId) : '')?.trim() ?? '';
+        const dueDate = prompt('Due date YYYY-MM-DD (blank for none)', card.dueDate ?? '')?.trim() ?? '';
+        const labelList = labels.map((label) => `${label.name}=${label.id}`).join(', ');
+        const labelRaw = prompt(`Label IDs separated by comma (${labelList})`, card.labelIds.join(', ')) ?? card.labelIds.join(',');
+        card.title = title;
+        card.description = description;
+        card.assigneePersonId = assigneeRaw ? Number(assigneeRaw) || null : null;
+        card.dueDate = dueDate || null;
+        card.labelIds = labelRaw.split(',').map((value) => value.trim()).filter((value) => labels.some((label) => label.id === value));
+        card.updatedAt = new Date().toISOString();
+        await persist(data);
+    }
+
+    async function moveCardToColumn(cardId: string, columnId: string) {
+        if (!data) return;
+        const card = data.cards.find((item) => item.id === cardId);
+        const targetColumn = data.columns.find((column) => column.id === columnId);
+        if (!card || !targetColumn || card.columnId === columnId) return;
+        card.columnId = columnId;
+        card.order = columnCards(columnId).length;
+        card.completedAt = targetColumn.isDoneColumn ? new Date().toISOString() : null;
+        card.updatedAt = new Date().toISOString();
+        await persist(reorderAll(data));
+    }
+
+    async function moveCardWithinColumn(cardId: string, direction: -1 | 1) {
+        if (!data) return;
+        const card = data.cards.find((item) => item.id === cardId);
+        if (!card) return;
+        const cards = columnCards(card.columnId);
+        const index = cards.findIndex((item) => item.id === cardId);
+        const swap = cards[index + direction];
+        if (!swap) return;
+        [card.order, swap.order] = [swap.order, card.order];
+        card.updatedAt = new Date().toISOString();
+        swap.updatedAt = card.updatedAt;
+        await persist(reorderAll(data));
+    }
+
+    function reorderAll(source: KanbanData): KanbanData {
+        source.columns.forEach((column) => {
+            columnCards(column.id).forEach((card, index) => {
+                card.order = index;
+            });
+        });
+        return source;
+    }
+
+    function createId(prefix: string): string {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
     initialize();
 
-    // Cleanup function
     return () => {
         console.log('[Main] Cleaning up');
     };
 };
 
-// Named export for simple mode
 export { mainEntryPoint };
-
-// Default export for advanced mode
 export default mainEntryPoint;

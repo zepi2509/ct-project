@@ -26,7 +26,7 @@ In this guide, you'll create a simple extension that:
 
 ```bash
 # Clone the repository
-git clone https://github.com/churchtools/extension-boilerplate.git my-first-extension
+git clone https://github.com/churchtools/churchtools-projects.git my-first-extension
 cd my-first-extension
 
 # Install dependencies

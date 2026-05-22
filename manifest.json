@@ -1,28 +1,19 @@
 {
   "$schema": "./manifest.schema.json",
-  "name": "Extension Boilerplate",
-  "key": "extension-boilerplate",
+  "name": "ChurchTools Projects",
+  "key": "churchtools-projects",
   "version": "1.0.0",
-  "description": "A boilerplate extension demonstrating ChurchTools extension capabilities",
+  "description": "A lightweight Kanban board and project management extension for ChurchTools teams.",
   "author": {
-    "name": "Your Name",
-    "email": "your.email@example.com",
-    "url": "https://your-website.com"
-  },
-  "homepage": "https://github.com/yourname/extension-boilerplate",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/yourname/extension-boilerplate.git"
+    "name": "Noah Zepner"
   },
   "license": "MIT",
-  "icon": "https://your-website.com/extension-icon.png",
-  "images": ["https://your-website.com/screenshot1.png"],
   "extensionPoints": [
     {
       "id": "main",
       "entryPoint": "main",
-      "title": "Statistics Dashboard",
-      "description": "Person statistics by status",
+      "title": "Kanban Board",
+      "description": "Plan and track church projects with boards, columns, and task cards.",
       "permissions": [
         "churchcal view",
         "churchdb view"
@@ -31,14 +22,14 @@
     {
       "id": "admin",
       "entryPoint": "admin",
-      "title": "Extension Settings",
-      "description": "Configure extension settings"
+      "title": "Kanban Settings",
+      "description": "Configure projects, columns, labels, and contextual integrations."
     },
     {
       "id": "appointment-dialog-detail",
       "entryPoint": "appointmentDetails",
-      "title": "Appointment Details",
-      "description": "Shows appointment as json in appointment dialog",
+      "title": "Kanban Tasks",
+      "description": "Shows and creates cards linked to the current appointment.",
       "permissions": [
         "churchcal view"
       ]

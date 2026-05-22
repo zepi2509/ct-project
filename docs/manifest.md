@@ -14,7 +14,7 @@ The `manifest.json` file is the central configuration for your extension. Church
 ## Location
 
 ```
-extension-boilerplate/
+churchtools-projects/
 ├── manifest.json          ← Source manifest (edit this)
 ├── dist/
 │   └── manifest.json      ← Copied during build (automatically)

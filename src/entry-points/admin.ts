@@ -1,330 +1,338 @@
 import type { EntryPoint } from '../lib/main';
 import type { AdminData } from '@churchtools/extension-points/admin';
-import type { CustomModuleDataCategory, CustomModuleDataValue } from '../utils/ct-types';
-import {
-    getOrCreateModule,
-    getCustomDataCategory,
-    createCustomDataCategory,
-    getCustomDataValues,
-    createCustomDataValue,
-    updateCustomDataValue,
-} from '../utils/kv-store';
+import type { Board, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
+import { DEFAULT_COLUMN_NAMES } from '../domain/kanban';
+import { KanbanStorageService } from '../services/kanban-storage';
+import { escapeHtml, renderPageShell, renderStatusCard } from '../ui/status';
 
-/**
- * Admin Configuration Entry Point
- *
- * Simple demo: Configure background color for all entry points.
- * Settings are stored in ChurchTools extension key-value store.
- */
+const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element, KEY }) => {
+    console.log('[Admin] Initializing Kanban settings');
 
-interface BackgroundColorSetting {
-    key: string;
-    value: string;
-}
-
-const adminEntryPoint: EntryPoint<AdminData> = ({ data, emit, element, KEY }) => {
-    console.log('[Admin] Initializing');
-    console.log('[Admin] Extension info:', data.extensionInfo);
-
-    let moduleId: number | null = null;
-    let settingsCategory: CustomModuleDataCategory | null = null;
-    let backgroundColorValue: CustomModuleDataValue | null = null;
-    let currentBackgroundColor = '#ffffff';
-
-    // UI State
+    const storage = new KanbanStorageService(KEY);
+    let data: KanbanData | null = null;
+    let selectedProjectId = '';
     let isLoading = true;
     let errorMessage = '';
 
-    // Initialize and load settings
     async function initialize() {
         try {
             isLoading = true;
             render();
-
-            // Step 1: Get the extension module
-            const extensionModule = await getOrCreateModule(
-                KEY,
-                data.extensionInfo?.name || 'Extension',
-                data.extensionInfo?.description || 'A ChurchTools Extension'
-            );
-            moduleId = extensionModule.id;
-            console.log('[Admin] Extension module:', extensionModule);
-
-            // Step 2: Get or create the settings category
-            settingsCategory = await getOrCreateSettingsCategory();
-            console.log('[Admin] Settings category:', settingsCategory);
-
-            // Step 3: Load background color setting
-            await loadBackgroundColor(settingsCategory.id);
-
+            data = await storage.load();
+            selectedProjectId = activeProjects()[0]?.id ?? data.projects[0]?.id ?? '';
             isLoading = false;
             errorMessage = '';
             render();
         } catch (error) {
             console.error('[Admin] Initialization error:', error);
             isLoading = false;
-            errorMessage = error instanceof Error ? error.message : 'Failed to initialize';
+            errorMessage = error instanceof Error ? error.message : 'Failed to initialize project settings';
             render();
         }
     }
 
-    // Get or create the "settings" category
-    async function getOrCreateSettingsCategory(): Promise<CustomModuleDataCategory> {
-        // Try to get existing settings category
-        const existing = await getCustomDataCategory<object>('settings');
-        if (existing) {
-            return existing;
-        }
-
-        console.log('[Admin] Creating settings category');
-
-        // Create settings category
-        const created = await createCustomDataCategory({
-            customModuleId: moduleId!,
-            name: 'Settings',
-            shorty: 'settings',
-            description: 'Extension configuration settings',
-        }, moduleId!);
-
-        if (!created) {
-            throw new Error('Failed to create settings category');
-        }
-
-        return created;
-    }
-
-    // Load background color from key-value store
-    async function loadBackgroundColor(categoryId: number): Promise<void> {
-        const values = await getCustomDataValues<BackgroundColorSetting>(categoryId, moduleId!);
-
-        // Find backgroundColor value
-        const bgColorValue = values.find((v) => v.key === 'backgroundColor');
-
-        if (bgColorValue) {
-            // Store the original value object for updates
-            backgroundColorValue = bgColorValue as any;
-            currentBackgroundColor = bgColorValue.value || '#ffffff';
-        }
-    }
-
-    // Save background color to key-value store
-    async function saveBackgroundColor(color: string): Promise<void> {
-        if (!moduleId || !settingsCategory) {
-            throw new Error('Extension not initialized');
-        }
-
-        const valueData = JSON.stringify({
-            key: 'backgroundColor',
-            value: color,
-        });
-
-        if (backgroundColorValue) {
-            // Update existing value
-            await updateCustomDataValue(
-                settingsCategory.id,
-                backgroundColorValue.id,
-                { value: valueData },
-                moduleId
-            );
-            backgroundColorValue.value = valueData;
-        } else {
-            // Create new value
-            await createCustomDataValue(
-                {
-                    dataCategoryId: settingsCategory.id,
-                    value: valueData,
-                },
-                moduleId
-            );
-
-            // Reload to get the created value
-            await loadBackgroundColor(settingsCategory.id);
-        }
-
-        currentBackgroundColor = color;
+    async function persist(nextData = data, message = 'Settings saved') {
+        if (!nextData) return;
+        data = normalizeBoardReferences(nextData);
+        await storage.save(data);
         render();
+        emit('notification:show', { message, type: 'success', duration: 2500 });
     }
 
-    // Render UI
+    function activeProjects(): Project[] {
+        return data?.projects.filter((project) => !project.archived) ?? [];
+    }
+
+    function activeProject(): Project | undefined {
+        return activeProjects().find((project) => project.id === selectedProjectId) ?? activeProjects()[0];
+    }
+
+    function projectBoard(projectId: string): Board | undefined {
+        return data?.boards.find((board) => board.projectId === projectId);
+    }
+
+    function boardColumns(boardId: string): KanbanColumn[] {
+        return [...(data?.columns.filter((column) => column.boardId === boardId) ?? [])].sort((a, b) => a.order - b.order);
+    }
+
+    function projectLabels(projectId: string): Label[] {
+        return data?.labels.filter((label) => label.projectId === projectId) ?? [];
+    }
+
     function render() {
-        element.innerHTML = `
-            <div style="max-width: 600px; margin: 2rem auto; padding: 2rem;">
-                <!-- Extension Info Header -->
-                <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem;">
-                    <h1 style="margin: 0 0 0.5rem 0; font-size: 1.5rem;">${data.extensionInfo?.name || 'Extension Settings'}</h1>
-                    <p style="margin: 0 0 0.5rem 0; color: #666;">
-                        ${data.extensionInfo?.description || 'Configure your extension settings'}
-                    </p>
-                    <div style="display: flex; gap: 1rem; margin-top: 1rem; font-size: 0.85rem; color: #999;">
-                        <span><strong>Version:</strong> ${data.extensionInfo?.version || 'N/A'}</span>
-                        <span><strong>Key:</strong> ${data.extensionInfo?.key || KEY || 'N/A'}</span>
-                        ${data.extensionInfo?.author?.name ? `<span><strong>Author:</strong> ${data.extensionInfo.author.name}</span>` : ''}
-                    </div>
-                </div>
+        if (isLoading) {
+            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Loading settings...'));
+            return;
+        }
 
-                ${
-                    isLoading
-                        ? `
-                    <div style="padding: 2rem; text-align: center; color: #666;">
-                        <p>Loading settings...</p>
-                    </div>
-                `
-                        : errorMessage
-                          ? `
-                    <div style="padding: 1rem; background: #fee; border: 1px solid #fcc; border-radius: 4px; color: #c00;">
-                        <strong>Error:</strong> ${errorMessage}
-                    </div>
-                `
-                          : `
-                    <!-- Settings Form -->
-                    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem;">
-                        <h2 style="margin: 0 0 1rem 0; font-size: 1.1rem;">Background Color</h2>
-                        <p style="margin: 0 0 1rem 0; color: #666; font-size: 0.9rem;">
-                            Choose a background color for all extension views
-                        </p>
+        if (errorMessage) {
+            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Unable to load settings', 'error', errorMessage));
+            return;
+        }
 
-                        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
-                            <input
-                                type="color"
-                                id="color-picker"
-                                value="${currentBackgroundColor}"
-                                style="width: 80px; height: 40px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;"
-                            />
-                            <input
-                                type="text"
-                                id="color-input"
-                                value="${currentBackgroundColor}"
-                                placeholder="#ffffff"
-                                style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-family: monospace;"
-                            />
-                        </div>
+        if (!data) {
+            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('No project data available', 'empty'));
+            return;
+        }
 
-                        <div style="padding: 2rem; background: ${currentBackgroundColor}; border: 1px solid #ddd; border-radius: 4px; text-align: center; margin-bottom: 1.5rem;">
-                            <span style="color: #333; font-weight: 500;">Preview</span>
-                        </div>
+        const project = activeProject();
+        const board = project ? projectBoard(project.id) : undefined;
+        const columns = board ? boardColumns(board.id) : [];
+        const labels = project ? projectLabels(project.id) : [];
 
-                        <button
-                            id="save-btn"
-                            style="width: 100%; padding: 0.75rem; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; font-weight: 500;"
-                        >
-                            Save Settings
-                        </button>
-
-                        <div id="status-message" style="margin-top: 1rem; padding: 0.75rem; border-radius: 4px; display: none;"></div>
-                    </div>
-
-                    <!-- Info Box -->
-                    <div style="margin-top: 1.5rem; padding: 1rem; background: #f8f9fa; border-left: 4px solid #007bff; border-radius: 4px;">
-                        <p style="margin: 0; font-size: 0.9rem; color: #666;">
-                            <strong>Note:</strong> Settings are stored in the ChurchTools key-value store.
-                            ${import.meta.env.MODE === 'development' ? 'Running in development mode.' : ''}
-                        </p>
-                    </div>
-                `
-                }
-            </div>
+        const content = `
+            <section style="display: grid; gap: 1rem;">
+                ${renderIntegrationSettings()}
+                ${renderProjectSettings(project)}
+                ${project && board ? renderColumnSettings(columns) : renderStatusCard('Create a project to manage board columns.', 'empty')}
+                ${project ? renderLabelSettings(labels) : renderStatusCard('Create a project to manage labels.', 'empty')}
+                <div style="font-size: 0.85rem; color: #64748b;">Extension: ${escapeHtml(adminData.extensionInfo?.name ?? 'ChurchTools Projects')} ${escapeHtml(adminData.extensionInfo?.version ?? '')}</div>
+            </section>
         `;
 
-        if (!isLoading && !errorMessage) {
-            attachEventHandlers();
-        }
+        element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', content);
+        attachEventHandlers(project, board, columns);
     }
 
-    // Attach event handlers
-    function attachEventHandlers() {
-        const colorPicker = element.querySelector('#color-picker') as HTMLInputElement;
-        const colorInput = element.querySelector('#color-input') as HTMLInputElement;
-        const saveBtn = element.querySelector('#save-btn') as HTMLButtonElement;
+    function renderIntegrationSettings(): string {
+        return renderPanel('Contextual integrations', `
+            <label style="display: flex; align-items: center; gap: 0.6rem; color: #334155;">
+                <input id="context-toggle" type="checkbox" ${data?.settings.contextualIntegrationsEnabled ? 'checked' : ''} />
+                Enable appointment details card linking
+            </label>
+        `);
+    }
 
-        if (!colorPicker || !colorInput || !saveBtn) return;
+    function renderProjectSettings(project: Project | undefined): string {
+        const projects = activeProjects();
+        return renderPanel('Projects', `
+            <div style="display: grid; gap: 1rem;">
+                <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">
+                    Active project
+                    <select id="project-select" style="${inputStyle()}">
+                        ${projects.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project?.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
+                    </select>
+                </label>
+                <form id="project-form" style="display: grid; gap: 0.75rem; grid-template-columns: 1fr 2fr auto; align-items: end;">
+                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" style="${inputStyle()}" /></label>
+                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" style="${inputStyle()}" /></label>
+                    <button style="${buttonStyle()}">${project ? 'Update project' : 'Create project'}</button>
+                </form>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button id="new-project" style="${buttonStyle('#16a34a')}">Create new project</button>
+                    <button id="archive-project" ${!project ? 'disabled' : ''} style="${buttonStyle('#dc2626')}">Archive selected project</button>
+                </div>
+            </div>
+        `);
+    }
 
-        // Sync color picker and input
-        colorPicker.addEventListener('input', (e) => {
-            const color = (e.target as HTMLInputElement).value;
-            colorInput.value = color;
-            updatePreview(color);
+    function renderColumnSettings(columns: KanbanColumn[]): string {
+        return renderPanel('Board columns', `
+            <div style="display: grid; gap: 0.75rem;">
+                ${columns.map((column, index) => `
+                    <div data-column-id="${escapeHtml(column.id)}" style="display: grid; grid-template-columns: 1fr 110px 130px auto auto; gap: 0.5rem; align-items: center;">
+                        <input data-field="name" value="${escapeHtml(column.name)}" style="${inputStyle()}" />
+                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" style="height: 2.45rem;" />
+                        <label style="font-size: 0.85rem;"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} /> Done</label>
+                        <button data-action="column-up" ${index === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑</button>
+                        <button data-action="column-down" ${index === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">↓</button>
+                    </div>
+                `).join('')}
+                <form id="column-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <input id="column-name" required maxlength="80" placeholder="New column" style="${inputStyle('220px')}" />
+                    <input id="column-color" type="color" value="#64748b" style="height: 2.45rem;" />
+                    <button style="${buttonStyle('#16a34a')}">Add column</button>
+                </form>
+            </div>
+        `);
+    }
+
+    function renderLabelSettings(labels: Label[]): string {
+        return renderPanel('Labels', `
+            <div style="display: grid; gap: 0.75rem;">
+                ${labels.map((label) => `
+                    <div data-label-id="${escapeHtml(label.id)}" style="display: grid; grid-template-columns: 1fr 110px auto; gap: 0.5rem; align-items: center;">
+                        <input data-field="name" value="${escapeHtml(label.name)}" style="${inputStyle()}" />
+                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" style="height: 2.45rem;" />
+                        <button data-action="delete-label" style="${buttonStyle('#dc2626')}">Delete</button>
+                    </div>
+                `).join('') || '<p style="margin: 0; color: #64748b;">No labels yet.</p>'}
+                <form id="label-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <input id="label-name" required maxlength="60" placeholder="New label" style="${inputStyle('220px')}" />
+                    <input id="label-color" type="color" value="#2563eb" style="height: 2.45rem;" />
+                    <button style="${buttonStyle('#16a34a')}">Add label</button>
+                </form>
+            </div>
+        `);
+    }
+
+    function renderPanel(title: string, body: string): string {
+        return `<section style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);"><h2 style="margin: 0 0 1rem; font-size: 1.15rem;">${escapeHtml(title)}</h2>${body}</section>`;
+    }
+
+    function attachEventHandlers(project: Project | undefined, board: Board | undefined, columns: KanbanColumn[]) {
+        element.querySelector('#context-toggle')?.addEventListener('change', async (event) => {
+            if (!data) return;
+            data.settings.contextualIntegrationsEnabled = (event.target as HTMLInputElement).checked;
+            await persist(data, 'Integration settings saved');
         });
 
-        colorInput.addEventListener('input', (e) => {
-            const color = (e.target as HTMLInputElement).value;
-            if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
-                colorPicker.value = color;
-                updatePreview(color);
-            }
+        element.querySelector('#project-select')?.addEventListener('change', (event) => {
+            selectedProjectId = (event.target as HTMLSelectElement).value;
+            render();
         });
 
-        // Save button
-        saveBtn.addEventListener('click', async () => {
-            await handleSave(colorInput.value);
+        element.querySelector('#new-project')?.addEventListener('click', async () => createProject());
+        element.querySelector('#archive-project')?.addEventListener('click', async () => archiveProject(project));
+        element.querySelector('#project-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            await saveProject(project);
+        });
+
+        element.querySelector('#column-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            await addColumn(board, columns.length);
+        });
+        element.querySelectorAll('[data-column-id]').forEach((row) => {
+            row.addEventListener('change', async () => updateColumn(row as HTMLElement));
+            row.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', async () => moveColumn((row as HTMLElement).dataset.columnId!, (button as HTMLElement).dataset.action === 'column-up' ? -1 : 1)));
+        });
+
+        element.querySelector('#label-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            await addLabel(project);
+        });
+        element.querySelectorAll('[data-label-id]').forEach((row) => {
+            row.addEventListener('change', async () => updateLabel(row as HTMLElement));
+            row.querySelector('[data-action="delete-label"]')?.addEventListener('click', async () => deleteLabel((row as HTMLElement).dataset.labelId!));
         });
     }
 
-    // Update preview
-    function updatePreview(color: string) {
-        const preview = element.querySelector('[style*="Preview"]')?.parentElement;
-        if (preview) {
-            (preview as HTMLElement).style.background = color;
-        }
+    async function createProject(nameInput?: string, descriptionInput?: string) {
+        if (!data) return;
+        const name = nameInput?.trim() || prompt('Project name', 'New Project')?.trim();
+        if (!name) return;
+        const description = descriptionInput?.trim() ?? prompt('Project description', '')?.trim() ?? '';
+        const now = new Date().toISOString();
+        const projectId = createId('project');
+        const boardId = createId('board');
+        data.projects.push({ id: projectId, name, description, createdAt: now, updatedAt: now, archived: false });
+        data.boards.push({ id: boardId, projectId, name: `${name} Board`, columnIds: [], createdAt: now, updatedAt: now });
+        DEFAULT_COLUMN_NAMES.forEach((columnName, index) => data!.columns.push({ id: createId('column'), boardId, name: columnName, order: index, color: ['#64748b', '#2563eb', '#f59e0b', '#8b5cf6', '#16a34a'][index] ?? '#64748b', isDoneColumn: columnName === 'Done' }));
+        selectedProjectId = projectId;
+        await persist(data, 'Project created');
     }
 
-    // Handle save
-    async function handleSave(color: string) {
-        const saveBtn = element.querySelector('#save-btn') as HTMLButtonElement;
-        const statusMessage = element.querySelector('#status-message') as HTMLElement;
-
-        if (!saveBtn || !statusMessage) return;
-
-        try {
-            saveBtn.disabled = true;
-            saveBtn.textContent = 'Saving...';
-
-            await saveBackgroundColor(color);
-
-            // Show success message
-            statusMessage.style.display = 'block';
-            statusMessage.style.background = '#d4edda';
-            statusMessage.style.border = '1px solid #c3e6cb';
-            statusMessage.style.color = '#155724';
-            statusMessage.textContent = '✓ Settings saved successfully!';
-
-            // Emit notification to ChurchTools
-            emit('notification:show', {
-                message: 'Settings saved successfully!',
-                type: 'success',
-                duration: 3000,
-            });
-
-            setTimeout(() => {
-                statusMessage.style.display = 'none';
-            }, 3000);
-        } catch (error) {
-            console.error('[Admin] Save error:', error);
-
-            // Show error message
-            statusMessage.style.display = 'block';
-            statusMessage.style.background = '#f8d7da';
-            statusMessage.style.border = '1px solid #f5c6cb';
-            statusMessage.style.color = '#721c24';
-            statusMessage.textContent =
-                '✗ Failed to save: ' +
-                (error instanceof Error ? error.message : 'Unknown error');
-        } finally {
-            saveBtn.disabled = false;
-            saveBtn.textContent = 'Save Settings';
+    async function saveProject(project: Project | undefined) {
+        if (!data) return;
+        const name = (element.querySelector('#project-name') as HTMLInputElement | null)?.value.trim();
+        const description = (element.querySelector('#project-description') as HTMLInputElement | null)?.value.trim() ?? '';
+        if (!name) return;
+        if (project) {
+            project.name = name;
+            project.description = description;
+            project.updatedAt = new Date().toISOString();
+        } else {
+            await createProject(name, description);
+            return;
         }
+        await persist(data, 'Project saved');
     }
 
-    // Initialize on load
+    async function archiveProject(project: Project | undefined) {
+        if (!data || !project || !confirm(`Archive project "${project.name}"? Cards remain stored but hidden from active views.`)) return;
+        project.archived = true;
+        project.updatedAt = new Date().toISOString();
+        selectedProjectId = activeProjects().find((item) => item.id !== project.id)?.id ?? '';
+        await persist(data, 'Project archived');
+    }
+
+    async function addColumn(board: Board | undefined, order: number) {
+        if (!data || !board) return;
+        const name = (element.querySelector('#column-name') as HTMLInputElement | null)?.value.trim();
+        const color = (element.querySelector('#column-color') as HTMLInputElement | null)?.value ?? '#64748b';
+        if (!name) return;
+        data.columns.push({ id: createId('column'), boardId: board.id, name, order, color, isDoneColumn: false });
+        await persist(data, 'Column added');
+    }
+
+    async function updateColumn(row: HTMLElement) {
+        if (!data) return;
+        const column = data.columns.find((item) => item.id === row.dataset.columnId);
+        if (!column) return;
+        column.name = (row.querySelector('[data-field="name"]') as HTMLInputElement).value.trim() || column.name;
+        column.color = (row.querySelector('[data-field="color"]') as HTMLInputElement).value;
+        const isDone = (row.querySelector('[data-field="done"]') as HTMLInputElement).checked;
+        if (isDone) data.columns.filter((item) => item.boardId === column.boardId).forEach((item) => { item.isDoneColumn = false; });
+        column.isDoneColumn = isDone;
+        await persist(data, 'Column saved');
+    }
+
+    async function moveColumn(columnId: string, direction: -1 | 1) {
+        if (!data) return;
+        const column = data.columns.find((item) => item.id === columnId);
+        if (!column) return;
+        const columns = boardColumns(column.boardId);
+        const index = columns.findIndex((item) => item.id === columnId);
+        const swap = columns[index + direction];
+        if (!swap) return;
+        [column.order, swap.order] = [swap.order, column.order];
+        await persist(data, 'Column order saved');
+    }
+
+    async function addLabel(project: Project | undefined) {
+        if (!data || !project) return;
+        const name = (element.querySelector('#label-name') as HTMLInputElement | null)?.value.trim();
+        const color = (element.querySelector('#label-color') as HTMLInputElement | null)?.value ?? '#2563eb';
+        if (!name) return;
+        data.labels.push({ id: createId('label'), projectId: project.id, name, color });
+        await persist(data, 'Label added');
+    }
+
+    async function updateLabel(row: HTMLElement) {
+        if (!data) return;
+        const label = data.labels.find((item) => item.id === row.dataset.labelId);
+        if (!label) return;
+        label.name = (row.querySelector('[data-field="name"]') as HTMLInputElement).value.trim() || label.name;
+        label.color = (row.querySelector('[data-field="color"]') as HTMLInputElement).value;
+        await persist(data, 'Label saved');
+    }
+
+    async function deleteLabel(labelId: string) {
+        if (!data || !confirm('Delete this label? It will be removed from existing cards.')) return;
+        data.labels = data.labels.filter((label) => label.id !== labelId);
+        data.cards.forEach((card) => { card.labelIds = card.labelIds.filter((id) => id !== labelId); });
+        await persist(data, 'Label deleted');
+    }
+
+    function normalizeBoardReferences(source: KanbanData): KanbanData {
+        source.boards.forEach((board) => {
+            board.columnIds = source.columns
+                .filter((column) => column.boardId === board.id)
+                .sort((a, b) => a.order - b.order)
+                .map((column) => column.id);
+        });
+        return source;
+    }
+
+    function inputStyle(minWidth = '0'): string {
+        return `min-width: ${minWidth}; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;`;
+    }
+
+    function buttonStyle(color = '#2563eb'): string {
+        return `padding: 0.62rem 0.9rem; border: 1px solid ${color}; border-radius: 8px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer;`;
+    }
+
+    function createId(prefix: string): string {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
     initialize();
 
-    // Cleanup function
     return () => {
         console.log('[Admin] Cleaning up');
     };
 };
 
-// Named export for simple mode
 export { adminEntryPoint };
-
-// Default export for advanced mode
 export default adminEntryPoint;

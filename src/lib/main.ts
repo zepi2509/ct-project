@@ -34,16 +34,24 @@ async function initializeChurchToolsClient(): Promise<void> {
     }
 
     const baseUrl = window.settings?.base_url ?? import.meta.env.VITE_BASE_URL;
-    churchtoolsClient.setBaseUrl(baseUrl);
+    if (baseUrl) {
+        churchtoolsClient.setBaseUrl(baseUrl);
+    } else if (!isLocalDevWithoutChurchTools()) {
+        throw new Error('Missing ChurchTools base URL. Set window.settings.base_url or VITE_BASE_URL.');
+    }
 
     // Auto-login in development mode
     const username = import.meta.env.VITE_USERNAME;
     const password = import.meta.env.VITE_PASSWORD;
-    if (import.meta.env.MODE === 'development' && username && password) {
+    if (baseUrl && import.meta.env.MODE === 'development' && username && password) {
         await churchtoolsClient.post('/login', { username, password });
     }
 
     isInitialized = true;
+}
+
+function isLocalDevWithoutChurchTools(): boolean {
+    return import.meta.env.MODE === 'development' && !window.settings?.base_url && !import.meta.env.VITE_BASE_URL;
 }
 
 /**
@@ -104,8 +112,11 @@ export async function renderExtension<TData = any>(
         throw new Error(`Element with id "${divId}" not found`);
     }
 
-    // Fetch current user
-    const user = await churchtoolsClient.get<Person>('/whoami');
+    // Fetch current user. Local dev without VITE_BASE_URL runs in mock mode so the
+    // entry-point preview can be tested without a ChurchTools backend.
+    const user = isLocalDevWithoutChurchTools()
+        ? ({ id: 0, firstName: 'Local', lastName: 'Developer' } as unknown as Person)
+        : await churchtoolsClient.get<Person>('/whoami');
 
     // Create event bus for bidirectional communication
     const eventBusCTToExtension = new EventBus();
