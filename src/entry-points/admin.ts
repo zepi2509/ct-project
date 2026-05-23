@@ -3,7 +3,7 @@ import type { AdminData } from '@churchtools/extension-points/admin';
 import type { Board, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
 import { DEFAULT_COLUMN_NAMES } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
-import { mountDaisy } from '../ui/daisy';
+import { mountProjectUi } from '../ui/project-ui';
 import { renderConfirmDialog, renderInlineEmpty, renderPanel } from '../ui/components';
 import { dangerButtonClass, escapeHtml, inputClass, primaryButtonClass, renderPageShell, renderStatusCard, sanitizeCssColor, secondaryButtonClass } from '../ui/status';
 
@@ -34,12 +34,12 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         } catch (error) {
             console.error('[Admin] Initialization error:', error);
             isLoading = false;
-            errorMessage = error instanceof Error ? error.message : 'Failed to initialize project settings';
+            errorMessage = error instanceof Error ? error.message : 'Projekteinstellungen konnten nicht initialisiert werden';
             render();
         }
     }
 
-    async function persist(nextData = data, message = 'Settings saved') {
+    async function persist(nextData = data, message = 'Einstellungen gespeichert') {
         if (!nextData) return;
         data = normalizeBoardReferences(nextData);
         await storage.save(data);
@@ -49,7 +49,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     function setHtml(html: string): void {
         element.innerHTML = html;
-        mountDaisy();
+        mountProjectUi();
     }
 
     function activeProjects(): Project[] {
@@ -74,17 +74,17 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     function render() {
         if (isLoading) {
-            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Loading settings...')));
+            setHtml(renderPageShell('Projektverwaltung', 'Kanban-Projekte, Spalten, Labels und Integrationen konfigurieren.', renderStatusCard('Einstellungen werden geladen...')));
             return;
         }
 
         if (errorMessage) {
-            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Unable to load settings', 'error', errorMessage)));
+            setHtml(renderPageShell('Projektverwaltung', 'Kanban-Projekte, Spalten, Labels und Integrationen konfigurieren.', renderStatusCard('Einstellungen konnten nicht geladen werden', 'error', errorMessage)));
             return;
         }
 
         if (!data) {
-            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('No project data available', 'empty')));
+            setHtml(renderPageShell('Projektverwaltung', 'Kanban-Projekte, Spalten, Labels und Integrationen konfigurieren.', renderStatusCard('Keine Projektdaten verfügbar', 'empty')));
             return;
         }
 
@@ -97,65 +97,65 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
             <section class="grid gap-4">
                 ${renderIntegrationSettings()}
                 ${renderProjectSettings(project)}
-                ${project && board ? renderColumnSettings(columns) : renderStatusCard('Create a project to manage board columns.', 'empty')}
-                ${project ? renderLabelSettings(labels) : renderStatusCard('Create a project to manage labels.', 'empty')}
+                ${project && board ? renderColumnSettings(columns) : renderStatusCard('Lege ein Projekt an, um Board-Spalten zu verwalten.', 'empty')}
+                ${project ? renderLabelSettings(labels) : renderStatusCard('Lege ein Projekt an, um Labels zu verwalten.', 'empty')}
                 ${renderAdminDialog()}
                 <div class="text-sm text-slate-500">Extension: ${escapeHtml(adminData.extensionInfo?.name ?? 'ChurchTools Projects')} ${escapeHtml(adminData.extensionInfo?.version ?? '')}</div>
             </section>
         `;
 
-        setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', content));
+        setHtml(renderPageShell('Projektverwaltung', 'Kanban-Projekte, Spalten, Labels und Integrationen konfigurieren.', content));
         attachEventHandlers(project, board, columns);
     }
 
     function renderIntegrationSettings(): string {
-        return renderPanel('Contextual integrations', `
+        return renderPanel('Kontext-Integrationen', `
             <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input id="context-toggle" type="checkbox" ${data?.settings.contextualIntegrationsEnabled ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                Enable appointment details card linking
+                Karten mit Termindetails verknüpfen
             </label>
         `);
     }
 
     function renderProjectSettings(project: Project | undefined): string {
         const projects = activeProjects();
-        return renderPanel('Projects', `
+        return renderPanel('Projekte', `
             <div class="grid gap-4">
                 <label class="grid gap-1.5 text-sm font-semibold text-slate-700">
-                    Active project
+                    Aktives Projekt
                     <select id="project-select" class="${inputClass}">
                         ${projects.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project?.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
                     </select>
                 </label>
-                <form id="project-form" class="ct-projects-responsive-grid grid grid-cols-[1fr_2fr_auto] items-end gap-3" aria-label="Project details">
+                <form id="project-form" class="ct-projects-responsive-grid grid grid-cols-[1fr_2fr_auto] items-end gap-3" aria-label="Projektdetails">
                     <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" autocomplete="off" class="${inputClass}" /></label>
-                    <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" autocomplete="off" class="${inputClass}" /></label>
-                    <button type="submit" class="${primaryButtonClass}">${project ? 'Update project' : 'Create project'}</button>
+                    <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Beschreibung<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" autocomplete="off" class="${inputClass}" /></label>
+                    <button type="submit" class="${primaryButtonClass}">${project ? 'Projekt aktualisieren' : 'Projekt erstellen'}</button>
                 </form>
                 <div class="flex flex-wrap gap-2">
-                    <button id="new-project" type="button" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Create new project</button>
-                    <button id="archive-project" type="button" ${!project ? 'disabled' : ''} class="${dangerButtonClass}">Archive selected project</button>
+                    <button id="new-project" type="button" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Neues Projekt erstellen</button>
+                    <button id="archive-project" type="button" ${!project ? 'disabled' : ''} class="${dangerButtonClass}">Ausgewähltes Projekt archivieren</button>
                 </div>
             </div>
         `);
     }
 
     function renderColumnSettings(columns: KanbanColumn[]): string {
-        return renderPanel('Board columns', `
+        return renderPanel('Board-Spalten', `
             <div class="grid gap-3">
                 ${columns.map((column, index) => `
                     <div data-column-id="${escapeHtml(column.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_130px_auto_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Column name for ${escapeHtml(column.name)}" class="${inputClass}" />
-                        <input data-field="color" type="color" value="${sanitizeCssColor(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
-                        <label class="text-sm text-slate-700"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} class="mr-1 rounded border-slate-300 text-blue-600" /> Done column</label>
-                        <button type="button" data-action="column-up" aria-label="Move ${escapeHtml(column.name)} column left" ${index === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↑</button>
-                        <button type="button" data-action="column-down" aria-label="Move ${escapeHtml(column.name)} column right" ${index === columns.length - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↓</button>
+                        <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Spaltenname für ${escapeHtml(column.name)}" class="${inputClass}" />
+                        <input data-field="color" type="color" value="${sanitizeCssColor(column.color)}" aria-label="Spaltenfarbe für ${escapeHtml(column.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <label class="text-sm text-slate-700"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} class="mr-1 rounded border-slate-300 text-blue-600" /> Erledigt-Spalte</label>
+                        <button type="button" data-action="column-up" aria-label="Spalte ${escapeHtml(column.name)} nach links verschieben" ${index === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-3"><i class="fas fa-arrow-left ct-icon" aria-hidden="true"></i></button>
+                        <button type="button" data-action="column-down" aria-label="Spalte ${escapeHtml(column.name)} nach rechts verschieben" ${index === columns.length - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-3"><i class="fas fa-arrow-right ct-icon" aria-hidden="true"></i></button>
                     </div>
                 `).join('')}
-                <form id="column-form" class="flex flex-wrap gap-2" aria-label="Add board column">
-                    <input id="column-name" required maxlength="80" placeholder="New column" aria-label="New column name" class="${inputClass} min-w-[220px]" />
-                    <input id="column-color" type="color" value="#64748b" aria-label="New column color" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
-                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Add column</button>
+                <form id="column-form" class="flex flex-wrap gap-2" aria-label="Board-Spalte hinzufügen">
+                    <input id="column-name" required maxlength="80" placeholder="Neue Spalte" aria-label="Name der neuen Spalte" class="${inputClass} min-w-[220px]" />
+                    <input id="column-color" type="color" value="#64748b" aria-label="Farbe der neuen Spalte" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
+                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Spalte hinzufügen</button>
                 </form>
             </div>
         `);
@@ -166,15 +166,15 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
             <div class="grid gap-3">
                 ${labels.map((label) => `
                     <div data-label-id="${escapeHtml(label.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Label name for ${escapeHtml(label.name)}" class="${inputClass}" />
-                        <input data-field="color" type="color" value="${sanitizeCssColor(label.color, '#2563eb')}" aria-label="Label color for ${escapeHtml(label.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
-                        <button type="button" data-action="delete-label" aria-label="Delete ${escapeHtml(label.name)} label" class="${dangerButtonClass}">Delete</button>
+                        <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Labelname für ${escapeHtml(label.name)}" class="${inputClass}" />
+                        <input data-field="color" type="color" value="${sanitizeCssColor(label.color, '#2563eb')}" aria-label="Labelfarbe für ${escapeHtml(label.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <button type="button" data-action="delete-label" aria-label="Label ${escapeHtml(label.name)} löschen" class="${dangerButtonClass}">Löschen</button>
                     </div>
-                `).join('') || renderInlineEmpty('No labels yet', 'Add labels to make cards easier to scan.')}
-                <form id="label-form" class="flex flex-wrap gap-2" aria-label="Add label">
-                    <input id="label-name" required maxlength="60" placeholder="New label" aria-label="New label name" class="${inputClass} min-w-[220px]" />
-                    <input id="label-color" type="color" value="#2563eb" aria-label="New label color" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
-                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Add label</button>
+                `).join('') || renderInlineEmpty('Noch keine Labels', 'Füge Labels hinzu, damit Karten schneller erfassbar sind.')} 
+                <form id="label-form" class="flex flex-wrap gap-2" aria-label="Label hinzufügen">
+                    <input id="label-name" required maxlength="60" placeholder="Neues Label" aria-label="Name des neuen Labels" class="${inputClass} min-w-[220px]" />
+                    <input id="label-color" type="color" value="#2563eb" aria-label="Farbe des neuen Labels" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
+                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Label hinzufügen</button>
                 </form>
             </div>
         `);
@@ -187,9 +187,9 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
             const project = data.projects.find((item) => item.id === projectId);
             if (!project) return '';
             return renderConfirmDialog({
-                title: 'Archive project?',
-                message: `Archive "${project.name}"? Its cards remain stored but will be hidden from active board and appointment views.`,
-                confirmLabel: 'Archive project',
+                title: 'Projekt archivieren?',
+                message: `"${project.name}" archivieren? Die Karten bleiben gespeichert, werden aber in aktiven Board- und Terminansichten ausgeblendet.`,
+                confirmLabel: 'Projekt archivieren',
                 tone: 'danger',
             });
         }
@@ -197,9 +197,9 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const label = data.labels.find((item) => item.id === labelId);
         if (!label) return '';
         return renderConfirmDialog({
-            title: 'Delete label?',
-            message: `Delete "${label.name}"? It will be removed from every existing card that uses it.`,
-            confirmLabel: 'Delete label',
+            title: 'Label löschen?',
+            message: `"${label.name}" löschen? Es wird von allen vorhandenen Karten entfernt, die es verwenden.`,
+            confirmLabel: 'Label löschen',
             tone: 'danger',
         });
     }
@@ -208,7 +208,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         element.querySelector('#context-toggle')?.addEventListener('change', async (event) => {
             if (!data) return;
             data.settings.contextualIntegrationsEnabled = (event.target as HTMLInputElement).checked;
-            await persist(data, 'Integration settings saved');
+            await persist(data, 'Integrationseinstellungen gespeichert');
         });
 
         element.querySelector('#project-select')?.addEventListener('change', (event) => {
@@ -264,17 +264,17 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     async function createProject(nameInput?: string, descriptionInput?: string) {
         if (!data) return;
-        const name = nameInput?.trim() || prompt('Project name', 'New Project')?.trim();
+        const name = nameInput?.trim() || prompt('Projektname', 'Neues Projekt')?.trim();
         if (!name) return;
-        const description = descriptionInput?.trim() ?? prompt('Project description', '')?.trim() ?? '';
+        const description = descriptionInput?.trim() ?? prompt('Projektbeschreibung', '')?.trim() ?? '';
         const now = new Date().toISOString();
         const projectId = createId('project');
         const boardId = createId('board');
         data.projects.push({ id: projectId, name, description, createdAt: now, updatedAt: now, archived: false });
         data.boards.push({ id: boardId, projectId, name: `${name} Board`, columnIds: [], createdAt: now, updatedAt: now });
-        DEFAULT_COLUMN_NAMES.forEach((columnName, index) => data!.columns.push({ id: createId('column'), boardId, name: columnName, order: index, color: ['#64748b', '#2563eb', '#f59e0b', '#8b5cf6', '#16a34a'][index] ?? '#64748b', isDoneColumn: columnName === 'Done' }));
+        DEFAULT_COLUMN_NAMES.forEach((columnName, index) => data!.columns.push({ id: createId('column'), boardId, name: columnName, order: index, color: ['#64748b', '#2563eb', '#f59e0b', '#8b5cf6', '#16a34a'][index] ?? '#64748b', isDoneColumn: columnName === 'Erledigt' }));
         selectedProjectId = projectId;
-        await persist(data, 'Project created');
+        await persist(data, 'Projekt erstellt');
     }
 
     async function saveProject(project: Project | undefined) {
@@ -290,7 +290,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
             await createProject(name, description);
             return;
         }
-        await persist(data, 'Project saved');
+        await persist(data, 'Projekt gespeichert');
     }
 
     async function archiveProject(project: Project | undefined) {
@@ -307,7 +307,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         project.updatedAt = new Date().toISOString();
         selectedProjectId = activeProjects().find((item) => item.id !== project.id)?.id ?? '';
         activeDialog = null;
-        await persist(data, 'Project archived');
+        await persist(data, 'Projekt archiviert');
     }
 
     async function addColumn(board: Board | undefined, order: number) {
@@ -316,7 +316,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const color = (element.querySelector('#column-color') as HTMLInputElement | null)?.value ?? '#64748b';
         if (!name) return;
         data.columns.push({ id: createId('column'), boardId: board.id, name, order, color, isDoneColumn: false });
-        await persist(data, 'Column added');
+        await persist(data, 'Spalte hinzugefügt');
     }
 
     async function updateColumn(row: HTMLElement) {
@@ -329,7 +329,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         if (isDone) data.columns.filter((item) => item.boardId === column.boardId).forEach((item) => { item.isDoneColumn = false; });
         column.isDoneColumn = isDone;
         reconcileCompletedCards(column.boardId);
-        await persist(data, 'Column saved');
+        await persist(data, 'Spalte gespeichert');
     }
 
     async function moveColumn(columnId: string, direction: -1 | 1) {
@@ -341,7 +341,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const swap = columns[index + direction];
         if (!swap) return;
         [column.order, swap.order] = [swap.order, column.order];
-        await persist(data, 'Column order saved');
+        await persist(data, 'Spaltenreihenfolge gespeichert');
     }
 
     async function addLabel(project: Project | undefined) {
@@ -350,7 +350,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const color = (element.querySelector('#label-color') as HTMLInputElement | null)?.value ?? '#2563eb';
         if (!name) return;
         data.labels.push({ id: createId('label'), projectId: project.id, name, color });
-        await persist(data, 'Label added');
+        await persist(data, 'Label hinzugefügt');
     }
 
     async function updateLabel(row: HTMLElement) {
@@ -359,7 +359,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         if (!label) return;
         label.name = (row.querySelector('[data-field="name"]') as HTMLInputElement).value.trim() || label.name;
         label.color = sanitizeCssColor((row.querySelector('[data-field="color"]') as HTMLInputElement).value, '#2563eb');
-        await persist(data, 'Label saved');
+        await persist(data, 'Label gespeichert');
     }
 
     async function deleteLabel(labelId: string) {
@@ -373,7 +373,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         data.labels = data.labels.filter((label) => label.id !== labelId);
         data.cards.forEach((card) => { card.labelIds = card.labelIds.filter((id) => id !== labelId); });
         activeDialog = null;
-        await persist(data, 'Label deleted');
+        await persist(data, 'Label gelöscht');
     }
 
 

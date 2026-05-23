@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+@theme {
+    --font-sans: "Lato", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+    --color-basic-300: var(--color-slate-300);
+    --color-basic-800: var(--color-slate-800);
+    --color-basic-b-pale: var(--color-slate-50);
+    --color-basic-b-bright: var(--color-slate-400);
+    --color-basic-b-contrast: var(--color-slate-800);
+    --color-basic-bright: var(--color-slate-600);
+    --color-basic-primary: var(--color-slate-900);
+    --color-basic-secondary: var(--color-slate-600);
+    --color-basic-tertiary: var(--color-slate-400);
+    --color-basic-disabled: var(--color-slate-400);
+    --color-basic-inverted: #ffffff;
+    --color-basic-divider: var(--color-slate-200);
+    --color-basic-interactive: var(--color-slate-300);
+
+    --color-accent-300: var(--color-blue-300);
+    --color-accent-600: var(--color-blue-600);
+    --color-accent-700: var(--color-blue-700);
+    --color-accent-800: var(--color-blue-800);
+    --color-accent-b-pale: var(--color-blue-100);
+    --color-accent-b-bright: var(--color-blue-600);
+    --color-accent-b-contrast: var(--color-blue-900);
+    --color-accent-bright: var(--color-blue-600);
+    --color-accent-primary: var(--color-blue-950);
+    --color-accent-secondary: var(--color-blue-900);
+    --color-accent-tertiary: var(--color-blue-900);
+    --color-accent-disabled: var(--color-blue-300);
+    --color-accent-inverted: #ffffff;
+    --color-accent-divider: var(--color-blue-200);
+    --color-accent-interactive: var(--color-blue-300);
+
+    --color-base-100: #ffffff;
+    --color-base-200: var(--color-slate-50);
+    --color-base-300: var(--color-slate-200);
+    --color-base-content: var(--color-basic-primary);
+    --color-primary: #0063ad;
+    --color-primary-content: #ffffff;
+    --color-secondary: var(--color-accent-600);
+    --color-success: var(--color-green-600);
+    --color-error: var(--color-red-600);
+}
+
+@layer base {
+    .ct-projects-shell,
+    .ct-projects-panel {
+        font-family: var(--font-sans);
+        color: var(--color-base-content);
+    }
+
+    .ct-projects-shell *,
+    .ct-projects-panel * {
+        box-sizing: border-box;
+    }
+}
+
+@layer components {
+    .card {
+        border-radius: 0.75rem;
+        background: var(--color-base-100);
+    }
+
+    .card-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1.25rem;
+    }
+
+    .btn {
+        display: inline-flex;
+        min-height: 2.5rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: 0.5rem;
+        background: var(--color-base-100);
+        color: var(--color-base-content);
+        padding: 0.5rem 1rem;
+        font-weight: 700;
+        line-height: 1;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+        border-color: var(--color-basic-interactive);
+        background: var(--color-basic-b-pale);
+    }
+
+    .btn-primary {
+        border-color: var(--color-primary);
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        border-color: #014c7a;
+        background: #014c7a;
+    }
+
+    .btn-outline {
+        background: transparent;
+    }
+
+    .btn-neutral {
+        border-color: var(--color-basic-300);
+        color: var(--color-basic-primary);
+    }
+
+    .btn-error {
+        border-color: var(--color-error);
+        color: var(--color-error);
+    }
+
+    .btn-error:hover:not(:disabled) {
+        background: var(--color-red-50);
+    }
+
+    .input,
+    .select,
+    .textarea {
+        min-height: 2.5rem;
+        width: 100%;
+        border: 1px solid var(--color-basic-300);
+        border-radius: 0.5rem;
+        background: var(--color-base-100);
+        color: var(--color-base-content);
+        padding: 0.5rem 0.75rem;
+        font: inherit;
+        box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .input:focus,
+    .select:focus,
+    .textarea:focus {
+        border-color: var(--color-accent-600);
+        outline: 3px solid color-mix(in srgb, var(--color-accent-300) 55%, transparent);
+        outline-offset: 1px;
+    }
+
+    .textarea {
+        min-height: 7rem;
+    }
+
+    .label-text {
+        color: var(--color-basic-secondary);
+    }
+
+    .badge {
+        display: inline-flex;
+        min-height: 1.25rem;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--color-base-300);
+        border-radius: 999px;
+        padding: 0.125rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .badge-primary {
+        border-color: var(--color-primary);
+        color: var(--color-primary);
+    }
+
+    .badge-outline {
+        background: transparent;
+    }
+
+    .badge-neutral {
+        border-color: var(--color-basic-primary);
+        color: var(--color-basic-primary);
+    }
+
+    .badge-info {
+        border-color: var(--color-accent-600);
+        color: var(--color-accent-700);
+    }
+
+    .badge-ghost {
+        border-color: transparent;
+        background: var(--color-basic-b-pale);
+        color: var(--color-basic-secondary);
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: 1fr;
+        overflow: hidden;
+        border-radius: 0.75rem;
+    }
+
+    .stats-horizontal {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+    }
+
+    .stats-vertical {
+        grid-template-columns: 1fr;
+    }
+
+    .stat {
+        padding: 0.75rem 1rem;
+    }
+
+    .stat-title {
+        color: var(--color-basic-secondary);
+        font-size: 0.875rem;
+    }
+
+    .stat-value {
+        color: var(--color-basic-primary);
+        font-size: 1.875rem;
+        font-weight: 900;
+        line-height: 2.25rem;
+    }
+
+    @media (min-width: 40rem) {
+        .sm\:stats-horizontal {
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+        }
+    }
+}

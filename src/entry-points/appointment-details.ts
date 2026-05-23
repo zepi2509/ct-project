@@ -2,7 +2,7 @@ import type { EntryPoint } from '../lib/main';
 import type { AppointmentDialogDetailData } from '@churchtools/extension-points/appointment-dialog-detail';
 import type { Board, Card, KanbanColumn, KanbanData, Project } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
-import { mountDaisy } from '../ui/daisy';
+import { mountProjectUi } from '../ui/project-ui';
 import { renderField, renderInlineEmpty, renderPanel, renderSelect } from '../ui/components';
 import { escapeHtml, panelClass, primaryButtonClass, renderStatusCard, renderUiStyles, sanitizeCssColor, secondaryButtonClass } from '../ui/status';
 
@@ -31,7 +31,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         } catch (error) {
             console.error('[AppointmentDetails] Initialization error:', error);
             isLoading = false;
-            errorMessage = error instanceof Error ? error.message : 'Failed to load appointment tasks';
+            errorMessage = error instanceof Error ? error.message : 'Terminaufgaben konnten nicht geladen werden';
             render();
         }
     }
@@ -47,17 +47,17 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
 
     function setPanelHtml(content: string): void {
         element.innerHTML = `${renderUiStyles()}<section data-theme="light" class="ct-projects-panel bg-base-200 p-4 text-base-content">${content}</section>`;
-        mountDaisy();
+        mountProjectUi();
     }
 
     function render() {
         if (isLoading) {
-            setPanelHtml(renderStatusCard('Loading appointment tasks...'));
+            setPanelHtml(renderStatusCard('Terminaufgaben werden geladen...'));
             return;
         }
 
         if (errorMessage) {
-            setPanelHtml(renderStatusCard('Unable to load appointment tasks', 'error', errorMessage));
+            setPanelHtml(renderStatusCard('Terminaufgaben konnten nicht geladen werden', 'error', errorMessage));
             return;
         }
 
@@ -65,12 +65,12 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         const appointmentTitle = getAppointmentTitle(currentAppointment);
 
         if (!kanbanData?.settings.contextualIntegrationsEnabled) {
-            setPanelHtml(renderStatusCard('Kanban appointment linking is disabled', 'empty', 'Enable contextual integrations in Kanban Settings to use appointment tasks.'));
+            setPanelHtml(renderStatusCard('Kanban-Verknüpfung für Termine ist deaktiviert', 'empty', 'Aktiviere Kontext-Integrationen in den Kanban-Einstellungen, um Terminaufgaben zu nutzen.'));
             return;
         }
 
         if (!appointmentId || !kanbanData) {
-            setPanelHtml(renderStatusCard('No appointment context available', 'empty', 'Save or select an appointment before linking Kanban cards.'));
+            setPanelHtml(renderStatusCard('Kein Terminkontext verfügbar', 'empty', 'Speichere oder wähle einen Termin, bevor du Kanban-Karten verknüpfst.'));
             return;
         }
 
@@ -89,20 +89,20 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
                 <header class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">ChurchTools Projects</p>
-                        <h3 id="appointment-kanban-heading" class="m-0 text-lg font-bold text-slate-950">Kanban tasks</h3>
-                        <p class="mt-1 mb-0 text-sm text-slate-500">Linked to ${escapeHtml(appointmentTitle)} (#${escapeHtml(appointmentId)})</p>
+                        <h3 id="appointment-kanban-heading" class="m-0 text-lg font-bold text-slate-950">Kanban-Aufgaben</h3>
+                        <p class="mt-1 mb-0 text-sm text-slate-500">Verknüpft mit ${escapeHtml(appointmentTitle)} (#${escapeHtml(appointmentId)})</p>
                     </div>
-                    <span class="badge badge-primary badge-outline">${linkedCards.length} linked</span>
+                    <span class="badge badge-primary badge-outline">${linkedCards.length} verknüpft</span>
                 </header>
 
                 <div class="grid gap-4">
-                    <form id="create-linked-card" class="ct-projects-responsive-grid grid grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_auto] items-end gap-2" aria-label="Create linked appointment card">
-                        ${renderField({ id: 'new-card-title', label: 'New card', value: appointmentTitle, required: true, maxLength: 120, disabled: !canCreateLinkedCard })}
-                        ${renderSelect('project-select', 'Project', readyProjects.length ? readyProjects.map((project) => ({ value: project.id, label: project.name })) : [{ value: '', label: 'No ready projects', disabled: true }], { disabled: !canCreateLinkedCard })}
-                        <button type="submit" ${canCreateLinkedCard ? '' : 'disabled'} class="${primaryButtonClass}">Create linked card</button>
+                    <form id="create-linked-card" class="ct-projects-responsive-grid grid grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_auto] items-end gap-2" aria-label="Verknüpfte Terminkarte erstellen">
+                        ${renderField({ id: 'new-card-title', label: 'Neue Karte', value: appointmentTitle, required: true, maxLength: 120, disabled: !canCreateLinkedCard })}
+                        ${renderSelect('project-select', 'Projekt', readyProjects.length ? readyProjects.map((project) => ({ value: project.id, label: project.name })) : [{ value: '', label: 'Keine bereiten Projekte', disabled: true }], { disabled: !canCreateLinkedCard })}
+                        <button type="submit" ${canCreateLinkedCard ? '' : 'disabled'} class="${primaryButtonClass}">Verknüpfte Karte erstellen</button>
                     </form>
 
-                    ${canCreateLinkedCard ? '' : renderStatusCard('No project board is ready for appointment cards', 'empty', 'Create an active project with at least one board column in Kanban Settings.')}
+                    ${canCreateLinkedCard ? '' : renderStatusCard('Kein Projektboard ist für Terminkarten bereit', 'empty', 'Lege in den Kanban-Einstellungen ein aktives Projekt mit mindestens einer Spalte an.')}
                     ${renderLinkedCards(linkedCards)}
                     ${renderLinkExisting(unlinkedCards)}
                     ${renderAppointmentMetadata(currentAppointment)}
@@ -115,9 +115,9 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     }
 
     function renderLinkedCards(cards: Card[]): string {
-        return renderPanel('Linked cards', `
+        return renderPanel('Verknüpfte Karten', `
             <div class="grid gap-2">
-                ${cards.length ? cards.map(renderLinkedCard).join('') : renderInlineEmpty('No linked cards yet', 'Create or link a card to connect this appointment to project work.')}
+                ${cards.length ? cards.map(renderLinkedCard).join('') : renderInlineEmpty('Noch keine verknüpften Karten', 'Erstelle oder verknüpfe eine Karte, um diesen Termin mit Projektarbeit zu verbinden.')} 
             </div>
         `, { compact: true });
     }
@@ -129,16 +129,16 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
             <article class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" style="border-left: 4px solid ${sanitizeCssColor(column?.color)};">
                 <strong class="text-slate-950">${escapeHtml(card.title)}</strong>
                 ${card.description ? `<p class="mt-1 mb-0 whitespace-pre-wrap text-sm text-slate-600">${escapeHtml(card.description)}</p>` : ''}
-                <div class="mt-2 text-xs font-medium text-slate-500">${escapeHtml(project?.name ?? 'Project')} · ${escapeHtml(column?.name ?? 'Column')}${card.dueDate ? ` · Due ${escapeHtml(card.dueDate)}` : ''}</div>
+                <div class="mt-2 text-xs font-medium text-slate-500">${escapeHtml(project?.name ?? 'Projekt')} · ${escapeHtml(column?.name ?? 'Spalte')}${card.dueDate ? ` · Fällig ${escapeHtml(card.dueDate)}` : ''}</div>
             </article>
         `;
     }
 
     function renderLinkExisting(cards: Card[]): string {
         return `
-            <form id="link-existing-card" class="${panelClass} flex flex-wrap items-end gap-2" aria-label="Link an existing card to this appointment">
-                ${renderSelect('existing-card-select', 'Link existing card', cards.length ? cards.map((card) => ({ value: card.id, label: card.title })) : [{ value: '', label: 'No unlinked cards available', disabled: true }], { disabled: !cards.length })}
-                <button type="submit" ${cards.length ? '' : 'disabled'} class="${secondaryButtonClass}">Link card</button>
+            <form id="link-existing-card" class="${panelClass} flex flex-wrap items-end gap-2" aria-label="Vorhandene Karte mit diesem Termin verknüpfen">
+                ${renderSelect('existing-card-select', 'Vorhandene Karte verknüpfen', cards.length ? cards.map((card) => ({ value: card.id, label: card.title })) : [{ value: '', label: 'Keine unverknüpften Karten verfügbar', disabled: true }], { disabled: !cards.length })}
+                <button type="submit" ${cards.length ? '' : 'disabled'} class="${secondaryButtonClass}">Karte verknüpfen</button>
             </form>
         `;
     }
@@ -146,7 +146,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     function renderAppointmentMetadata(appointment: object): string {
         return `
             <details class="${panelClass}">
-                <summary class="cursor-pointer font-bold text-slate-900">Appointment metadata stored on linked cards</summary>
+                <summary class="cursor-pointer font-bold text-slate-900">Termin-Metadaten auf verknüpften Karten</summary>
                 <pre class="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs text-slate-600">${escapeHtml(JSON.stringify(buildAppointmentMetadata(appointment), null, 2))}</pre>
             </details>
         `;
@@ -180,7 +180,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
             boardId: board.id,
             columnId: column.id,
             title,
-            description: `Created from appointment: ${appointmentTitle}`,
+            description: `Aus Termin erstellt: ${appointmentTitle}`,
             assigneePersonId: null,
             dueDate: null,
             labelIds: [],
@@ -265,7 +265,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     function getAppointmentTitle(appointment: object): string {
         const record = appointment as Record<string, unknown>;
         const title = firstValue(record, ['title', 'caption', 'name', 'subject']);
-        return title == null || String(title).trim() === '' ? 'Appointment task' : String(title);
+        return title == null || String(title).trim() === '' ? 'Terminaufgabe' : String(title);
     }
 
     function firstValue(record: Record<string, unknown>, keys: string[]): unknown {

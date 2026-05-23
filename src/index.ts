@@ -4,9 +4,9 @@
  * Main exports for the extension library
  */
 
-import { ensureDaisyStyles } from './ui/daisy';
+import { ensureProjectUiStyles } from './ui/project-ui';
 
-ensureDaisyStyles();
+ensureProjectUiStyles();
 
 // Core functionality
 export { renderExtension, KEY } from './lib/main';
