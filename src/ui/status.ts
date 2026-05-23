@@ -41,15 +41,38 @@ export function renderUiStyles(): string {
             .ct-projects-shell button:focus-visible, .ct-projects-panel button:focus-visible,
             .ct-projects-shell input:focus-visible, .ct-projects-panel input:focus-visible,
             .ct-projects-shell select:focus-visible, .ct-projects-panel select:focus-visible,
+            .ct-projects-shell textarea:focus-visible, .ct-projects-panel textarea:focus-visible,
             .ct-projects-shell details:focus-visible, .ct-projects-panel details:focus-visible,
             .ct-projects-shell article:focus-visible, .ct-projects-panel article:focus-visible {
                 outline: 3px solid rgb(147 197 253);
                 outline-offset: 2px;
             }
             .ct-projects-muted { color: rgb(100 116 139); }
+            .ct-projects-dialog-backdrop {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483000;
+                display: grid;
+                place-items: center;
+                padding: 1rem;
+                background: rgba(15, 23, 42, 0.44);
+            }
+            .ct-projects-dialog { width: min(100%, 32rem); }
+            .ct-projects-sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
             @media (max-width: 760px) {
                 .ct-projects-shell { padding: 1rem !important; }
                 .ct-projects-responsive-grid { grid-template-columns: 1fr !important; }
+                .ct-projects-dialog-backdrop { align-items: end; }
             }
         </style>
     `;
@@ -93,6 +116,11 @@ export const primaryButtonClass = 'btn btn-primary shadow-sm';
 export const secondaryButtonClass = 'btn btn-outline btn-neutral bg-base-100';
 export const dangerButtonClass = 'btn btn-error btn-outline bg-base-100';
 export const panelClass = 'card border border-base-300 bg-base-100 p-5 shadow-sm';
+
+export function sanitizeCssColor(value: unknown, fallback = '#64748b'): string {
+    const color = String(value ?? '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
+}
 
 export function escapeHtml(value: unknown): string {
     return String(value ?? '')

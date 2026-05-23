@@ -3,7 +3,8 @@ import type { AppointmentDialogDetailData } from '@churchtools/extension-points/
 import type { Board, Card, KanbanColumn, KanbanData, Project } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
 import { mountDaisy } from '../ui/daisy';
-import { escapeHtml, inputClass, panelClass, primaryButtonClass, renderStatusCard, renderUiStyles, secondaryButtonClass } from '../ui/status';
+import { renderField, renderInlineEmpty, renderPanel, renderSelect } from '../ui/components';
+import { escapeHtml, panelClass, primaryButtonClass, renderStatusCard, renderUiStyles, sanitizeCssColor, secondaryButtonClass } from '../ui/status';
 
 const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     data,
@@ -74,10 +75,11 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         }
 
         const projects = activeProjects();
-        const canCreateLinkedCard = projects.some((project) => {
+        const readyProjects = projects.filter((project) => {
             const board = boardForProject(project.id);
             return board ? Boolean(firstColumn(board.id)) : false;
         });
+        const canCreateLinkedCard = readyProjects.length > 0;
         const linkedCards = cardsForAppointment(appointmentId);
         const unlinkedCards = activeCards().filter((card) => !card.churchToolsContext);
 
@@ -90,17 +92,13 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
                         <h3 id="appointment-kanban-heading" class="m-0 text-lg font-bold text-slate-950">Kanban tasks</h3>
                         <p class="mt-1 mb-0 text-sm text-slate-500">Linked to ${escapeHtml(appointmentTitle)} (#${escapeHtml(appointmentId)})</p>
                     </div>
-                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">${linkedCards.length} linked</span>
+                    <span class="badge badge-primary badge-outline">${linkedCards.length} linked</span>
                 </header>
 
                 <div class="grid gap-4">
                     <form id="create-linked-card" class="ct-projects-responsive-grid grid grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_auto] items-end gap-2" aria-label="Create linked appointment card">
-                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700">New card
-                            <input id="new-card-title" required maxlength="120" value="${escapeHtml(appointmentTitle)}" ${canCreateLinkedCard ? '' : 'disabled'} class="${inputClass}" />
-                        </label>
-                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Project
-                            <select id="project-select" ${canCreateLinkedCard ? '' : 'disabled'} class="${inputClass}">${projects.length ? projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`).join('') : '<option>No active projects</option>'}</select>
-                        </label>
+                        ${renderField({ id: 'new-card-title', label: 'New card', value: appointmentTitle, required: true, maxLength: 120, disabled: !canCreateLinkedCard })}
+                        ${renderSelect('project-select', 'Project', readyProjects.length ? readyProjects.map((project) => ({ value: project.id, label: project.name })) : [{ value: '', label: 'No ready projects', disabled: true }], { disabled: !canCreateLinkedCard })}
                         <button type="submit" ${canCreateLinkedCard ? '' : 'disabled'} class="${primaryButtonClass}">Create linked card</button>
                     </form>
 
@@ -117,21 +115,18 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     }
 
     function renderLinkedCards(cards: Card[]): string {
-        return `
-            <section class="${panelClass}">
-                <h4 class="mb-3 mt-0 text-base font-bold text-slate-900">Linked cards</h4>
-                <div class="grid gap-2">
-                    ${cards.length ? cards.map(renderLinkedCard).join('') : '<p class="m-0 text-sm text-slate-500">No cards are linked to this appointment yet.</p>'}
-                </div>
-            </section>
-        `;
+        return renderPanel('Linked cards', `
+            <div class="grid gap-2">
+                ${cards.length ? cards.map(renderLinkedCard).join('') : renderInlineEmpty('No linked cards yet', 'Create or link a card to connect this appointment to project work.')}
+            </div>
+        `, { compact: true });
     }
 
     function renderLinkedCard(card: Card): string {
         const column = kanbanData?.columns.find((item) => item.id === card.columnId);
         const project = kanbanData?.projects.find((item) => item.id === card.projectId);
         return `
-            <article class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" style="border-left: 4px solid ${escapeHtml(column?.color ?? '#64748b')};">
+            <article class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" style="border-left: 4px solid ${sanitizeCssColor(column?.color)};">
                 <strong class="text-slate-950">${escapeHtml(card.title)}</strong>
                 ${card.description ? `<p class="mt-1 mb-0 whitespace-pre-wrap text-sm text-slate-600">${escapeHtml(card.description)}</p>` : ''}
                 <div class="mt-2 text-xs font-medium text-slate-500">${escapeHtml(project?.name ?? 'Project')} · ${escapeHtml(column?.name ?? 'Column')}${card.dueDate ? ` · Due ${escapeHtml(card.dueDate)}` : ''}</div>
@@ -142,11 +137,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     function renderLinkExisting(cards: Card[]): string {
         return `
             <form id="link-existing-card" class="${panelClass} flex flex-wrap items-end gap-2" aria-label="Link an existing card to this appointment">
-                <label class="grid flex-1 basis-[260px] gap-1.5 text-sm font-semibold text-slate-700">Link existing card
-                    <select id="existing-card-select" ${cards.length ? '' : 'disabled'} class="${inputClass}">
-                        ${cards.length ? cards.map((card) => `<option value="${escapeHtml(card.id)}">${escapeHtml(card.title)}</option>`).join('') : '<option>No unlinked cards available</option>'}
-                    </select>
-                </label>
+                ${renderSelect('existing-card-select', 'Link existing card', cards.length ? cards.map((card) => ({ value: card.id, label: card.title })) : [{ value: '', label: 'No unlinked cards available', disabled: true }], { disabled: !cards.length })}
                 <button type="submit" ${cards.length ? '' : 'disabled'} class="${secondaryButtonClass}">Link card</button>
             </form>
         `;

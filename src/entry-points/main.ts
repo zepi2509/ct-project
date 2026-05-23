@@ -3,7 +3,13 @@ import type { MainModuleData } from '@churchtools/extension-points/main';
 import type { Board, Card, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
 import { mountDaisy } from '../ui/daisy';
-import { dangerButtonClass, escapeHtml, inputClass, renderPageShell, renderStatusCard, secondaryButtonClass } from '../ui/status';
+import { renderConfirmDialog, renderField, renderInlineEmpty, renderStats } from '../ui/components';
+import { dangerButtonClass, escapeHtml, inputClass, primaryButtonClass, renderPageShell, renderStatusCard, sanitizeCssColor, secondaryButtonClass } from '../ui/status';
+
+type BoardDialog =
+    | { kind: 'archive-card'; cardId: string }
+    | { kind: 'edit-card'; cardId: string }
+    | null;
 
 const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     console.log('[Main] Initializing Kanban board');
@@ -13,6 +19,7 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     let selectedProjectId = '';
     let isLoading = true;
     let errorMessage = '';
+    let activeDialog: BoardDialog = null;
 
     async function initialize() {
         try {
@@ -108,20 +115,11 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                             <button type="submit" ${columns.length ? '' : 'disabled'} class="btn btn-primary join-item">Create card</button>
                         </form>
                     </div>
-                    <div class="stats stats-vertical border border-base-300 bg-base-200 shadow-sm sm:stats-horizontal">
-                        <div class="stat py-3">
-                            <div class="stat-title">Active cards</div>
-                            <div class="stat-value text-primary">${cards.length}</div>
-                        </div>
-                        <div class="stat py-3">
-                            <div class="stat-title">Workflow columns</div>
-                            <div class="stat-value text-secondary">${columns.length}</div>
-                        </div>
-                        <div class="stat py-3">
-                            <div class="stat-title">Completed</div>
-                            <div class="stat-value text-success">${doneCards}</div>
-                        </div>
-                    </div>
+                    ${renderStats([
+                        { label: 'Active cards', value: cards.length, tone: 'primary' },
+                        { label: 'Workflow columns', value: columns.length, tone: 'secondary' },
+                        { label: 'Completed', value: doneCards, tone: 'success' },
+                    ])}
                 </div>
             </section>
             ${columns.length ? `
@@ -131,21 +129,21 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
             ` : renderStatusCard('No columns configured for this board', 'empty', 'Open admin settings to add workflow columns before creating cards.')}
         `;
 
-        setHtml(renderPageShell(project.name, project.description || 'Track cards across board columns.', content));
+        setHtml(renderPageShell(project.name, project.description || 'Track cards across board columns.', `${content}${renderBoardDialog(labels)}`));
         attachEventHandlers(columns, labels, board, project);
     }
 
     function renderColumn(column: KanbanColumn, columns: KanbanColumn[], columnIndex: number, labels: Label[]): string {
         const cards = columnCards(column.id);
         return `
-            <article data-column-id="${escapeHtml(column.id)}" role="region" aria-labelledby="column-${escapeHtml(column.id)}" class="card min-w-[260px] border border-base-300 bg-base-200 shadow-sm" style="border-top: 4px solid ${escapeHtml(column.color)};">
+            <article data-column-id="${escapeHtml(column.id)}" role="region" aria-labelledby="column-${escapeHtml(column.id)}" class="card min-w-[260px] border border-base-300 bg-base-200 shadow-sm" style="border-top: 4px solid ${sanitizeCssColor(column.color)};">
                 <div class="card-body gap-3 p-3">
                     <h2 id="column-${escapeHtml(column.id)}" class="m-0 flex items-center justify-between text-base font-bold text-base-content">
                         <span>${escapeHtml(column.name)}</span>
                         <span aria-label="${cards.length} cards" class="badge badge-neutral badge-outline">${cards.length}</span>
                     </h2>
                     <div class="grid gap-3">
-                        ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : `<div class="rounded-box border border-dashed border-base-300 bg-base-100 p-4 text-center text-sm text-base-content/55">No cards</div>`}
+                        ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : renderInlineEmpty('No cards')}
                     </div>
                 </div>
             </article>
@@ -160,7 +158,7 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                     <h3 id="card-${escapeHtml(card.id)}" class="m-0 text-base font-semibold text-base-content">${escapeHtml(card.title)}</h3>
                     ${card.description ? `<p class="m-0 whitespace-pre-wrap text-sm text-base-content/65">${escapeHtml(card.description)}</p>` : ''}
                     <div class="flex flex-wrap gap-1.5">
-                        ${cardLabels.map((label) => `<span class="badge border-0 text-white" style="background: ${escapeHtml(label.color)};">${escapeHtml(label.name)}</span>`).join('')}
+                        ${cardLabels.map((label) => `<span class="badge border-0 text-white" style="background: ${sanitizeCssColor(label.color, '#2563eb')};">${escapeHtml(label.name)}</span>`).join('')}
                         ${card.dueDate ? `<span class="badge badge-info badge-outline">Due ${escapeHtml(card.dueDate)}</span>` : ''}
                         ${card.assigneePersonId ? `<span class="badge badge-ghost">Person #${card.assigneePersonId}</span>` : ''}
                     </div>
@@ -174,6 +172,60 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                     </div>
                 </div>
             </article>
+        `;
+    }
+
+    function renderBoardDialog(labels: Label[]): string {
+        if (!activeDialog || !data) return '';
+        const card = data.cards.find((item) => item.id === activeDialog?.cardId);
+        if (!card) return '';
+
+        if (activeDialog.kind === 'archive-card') {
+            return renderConfirmDialog({
+                title: 'Archive card?',
+                message: `Archive "${card.title}"? It will be hidden from active board views but kept in storage.`,
+                confirmLabel: 'Archive card',
+                tone: 'danger',
+            });
+        }
+
+        return renderCardEditor(card, labels);
+    }
+
+    function renderCardEditor(card: Card, labels: Label[]): string {
+        return `
+            <div class="ct-projects-dialog-backdrop" role="presentation">
+                <section role="dialog" aria-modal="true" aria-labelledby="card-edit-title" aria-describedby="card-edit-description" class="ct-projects-dialog card border border-base-300 bg-base-100 shadow-2xl">
+                    <form id="card-edit-form" class="card-body gap-4 p-5">
+                        <div>
+                            <h2 id="card-edit-title" class="m-0 text-xl font-bold text-base-content">Edit card</h2>
+                            <p id="card-edit-description" class="mt-1 mb-0 text-sm text-base-content/60">Update card details without leaving the board.</p>
+                        </div>
+                        ${renderField({ id: 'edit-card-title', label: 'Title', value: card.title, required: true, maxLength: 120 })}
+                        <label class="form-control grid gap-1.5 text-sm font-semibold text-base-content/75" for="edit-card-description">
+                            <span class="label-text font-semibold">Description</span>
+                            <textarea id="edit-card-description" maxlength="1000" class="textarea textarea-bordered min-h-28 bg-base-100">${escapeHtml(card.description)}</textarea>
+                        </label>
+                        <div class="ct-projects-responsive-grid grid grid-cols-2 gap-3">
+                            ${renderField({ id: 'edit-card-assignee', label: 'Assignee person ID', type: 'number', value: card.assigneePersonId ?? '', helpText: 'Leave blank for none.' })}
+                            ${renderField({ id: 'edit-card-due-date', label: 'Due date', type: 'date', value: card.dueDate ?? '' })}
+                        </div>
+                        <fieldset class="grid gap-2 rounded-box border border-base-300 p-3">
+                            <legend class="px-1 text-sm font-semibold text-base-content/75">Labels</legend>
+                            ${labels.length ? labels.map((label) => `
+                                <label class="flex items-center gap-2 text-sm text-base-content/75">
+                                    <input type="checkbox" data-label-option="${escapeHtml(label.id)}" ${card.labelIds.includes(label.id) ? 'checked' : ''} class="checkbox checkbox-sm checkbox-primary" />
+                                    <span class="badge border-0 text-white" style="background: ${sanitizeCssColor(label.color, '#2563eb')};">${escapeHtml(label.name)}</span>
+                                </label>
+                            `).join('') : renderInlineEmpty('No labels configured', 'Create labels in Kanban Settings.')}
+                        </fieldset>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" data-dialog-action="cancel" class="${secondaryButtonClass}">Cancel</button>
+                            <button type="submit" class="${primaryButtonClass}">Save card</button>
+                        </div>
+                    </form>
+                </section>
+            </div>
         `;
     }
 
@@ -217,7 +269,7 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                 (event as DragEvent).dataTransfer?.setData('text/plain', cardId);
             });
             cardElement.querySelectorAll('[data-action]').forEach((button) => {
-                button.addEventListener('click', async () => handleCardAction(cardId, (button as HTMLElement).dataset.action!, columns, labels));
+                button.addEventListener('click', async () => handleCardAction(cardId, (button as HTMLElement).dataset.action!, columns));
             });
         });
 
@@ -230,9 +282,32 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
                 if (cardId && columnId) await moveCardToColumn(cardId, columnId);
             });
         });
+
+        attachDialogHandlers(labels);
     }
 
-    async function handleCardAction(cardId: string, action: string, columns: KanbanColumn[], labels: Label[]) {
+    function attachDialogHandlers(labels: Label[]): void {
+        const dialog = element.querySelector<HTMLElement>('[role="dialog"]');
+        dialog?.querySelector<HTMLElement>('input, button, textarea, select')?.focus();
+        dialog?.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') return;
+            activeDialog = null;
+            render();
+        });
+        element.querySelector('[data-dialog-action="cancel"]')?.addEventListener('click', () => {
+            activeDialog = null;
+            render();
+        });
+        element.querySelector('[data-dialog-action="confirm"]')?.addEventListener('click', async () => {
+            if (activeDialog?.kind === 'archive-card') await archiveCard(activeDialog.cardId);
+        });
+        element.querySelector('#card-edit-form')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (activeDialog?.kind === 'edit-card') await saveCardEdit(activeDialog.cardId, labels);
+        });
+    }
+
+    async function handleCardAction(cardId: string, action: string, columns: KanbanColumn[]) {
         if (!data) return;
         const card = data.cards.find((item) => item.id === cardId);
         if (!card) return;
@@ -242,29 +317,45 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
         if (action === 'move-right' && columnIndex < columns.length - 1) await moveCardToColumn(cardId, columns[columnIndex + 1].id);
         if (action === 'move-up') await moveCardWithinColumn(cardId, -1);
         if (action === 'move-down') await moveCardWithinColumn(cardId, 1);
-        if (action === 'archive' && confirm(`Archive card "${card.title}"? It will be hidden from active board views but kept in storage.`)) {
-            card.archived = true;
-            card.updatedAt = new Date().toISOString();
-            await persist(reorderAll(data));
+        if (action === 'archive') {
+            activeDialog = { kind: 'archive-card', cardId };
+            render();
         }
-        if (action === 'edit') await editCard(card, labels);
+        if (action === 'edit') {
+            activeDialog = { kind: 'edit-card', cardId };
+            render();
+        }
     }
 
-    async function editCard(card: Card, labels: Label[]) {
+    async function archiveCard(cardId: string): Promise<void> {
         if (!data) return;
-        const title = prompt('Card title', card.title)?.trim();
+        const card = data.cards.find((item) => item.id === cardId);
+        if (!card) return;
+        card.archived = true;
+        card.updatedAt = new Date().toISOString();
+        activeDialog = null;
+        await persist(reorderAll(data));
+    }
+
+    async function saveCardEdit(cardId: string, labels: Label[]): Promise<void> {
+        if (!data) return;
+        const card = data.cards.find((item) => item.id === cardId);
+        if (!card) return;
+        const title = (element.querySelector('#edit-card-title') as HTMLInputElement | null)?.value.trim();
         if (!title) return;
-        const description = prompt('Description', card.description) ?? card.description;
-        const assigneeRaw = prompt('Assignee person ID (blank for none)', card.assigneePersonId ? String(card.assigneePersonId) : '')?.trim() ?? '';
-        const dueDate = prompt('Due date YYYY-MM-DD (blank for none)', card.dueDate ?? '')?.trim() ?? '';
-        const labelList = labels.map((label) => `${label.name}=${label.id}`).join(', ');
-        const labelRaw = prompt(`Label IDs separated by comma (${labelList})`, card.labelIds.join(', ')) ?? card.labelIds.join(',');
+        const description = (element.querySelector('#edit-card-description') as HTMLTextAreaElement | null)?.value ?? '';
+        const assigneeRaw = (element.querySelector('#edit-card-assignee') as HTMLInputElement | null)?.value.trim() ?? '';
+        const dueDate = (element.querySelector('#edit-card-due-date') as HTMLInputElement | null)?.value.trim() ?? '';
+        const selectedLabelIds = Array.from(element.querySelectorAll<HTMLInputElement>('[data-label-option]:checked'))
+            .map((input) => input.dataset.labelOption ?? '')
+            .filter((id) => labels.some((label) => label.id === id));
         card.title = title;
         card.description = description;
         card.assigneePersonId = assigneeRaw ? Number(assigneeRaw) || null : null;
         card.dueDate = dueDate || null;
-        card.labelIds = labelRaw.split(',').map((value) => value.trim()).filter((value) => labels.some((label) => label.id === value));
+        card.labelIds = selectedLabelIds;
         card.updatedAt = new Date().toISOString();
+        activeDialog = null;
         await persist(data);
     }
 

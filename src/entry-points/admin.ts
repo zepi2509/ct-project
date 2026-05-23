@@ -4,7 +4,13 @@ import type { Board, KanbanColumn, KanbanData, Label, Project } from '../domain/
 import { DEFAULT_COLUMN_NAMES } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
 import { mountDaisy } from '../ui/daisy';
-import { dangerButtonClass, escapeHtml, inputClass, panelClass, primaryButtonClass, renderPageShell, renderStatusCard, secondaryButtonClass } from '../ui/status';
+import { renderConfirmDialog, renderInlineEmpty, renderPanel } from '../ui/components';
+import { dangerButtonClass, escapeHtml, inputClass, primaryButtonClass, renderPageShell, renderStatusCard, sanitizeCssColor, secondaryButtonClass } from '../ui/status';
+
+type AdminDialog =
+    | { kind: 'archive-project'; projectId: string }
+    | { kind: 'delete-label'; labelId: string }
+    | null;
 
 const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element, KEY }) => {
     console.log('[Admin] Initializing Kanban settings');
@@ -14,6 +20,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     let selectedProjectId = '';
     let isLoading = true;
     let errorMessage = '';
+    let activeDialog: AdminDialog = null;
 
     async function initialize() {
         try {
@@ -92,6 +99,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                 ${renderProjectSettings(project)}
                 ${project && board ? renderColumnSettings(columns) : renderStatusCard('Create a project to manage board columns.', 'empty')}
                 ${project ? renderLabelSettings(labels) : renderStatusCard('Create a project to manage labels.', 'empty')}
+                ${renderAdminDialog()}
                 <div class="text-sm text-slate-500">Extension: ${escapeHtml(adminData.extensionInfo?.name ?? 'ChurchTools Projects')} ${escapeHtml(adminData.extensionInfo?.version ?? '')}</div>
             </section>
         `;
@@ -138,7 +146,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                 ${columns.map((column, index) => `
                     <div data-column-id="${escapeHtml(column.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_130px_auto_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
                         <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Column name for ${escapeHtml(column.name)}" class="${inputClass}" />
-                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <input data-field="color" type="color" value="${sanitizeCssColor(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
                         <label class="text-sm text-slate-700"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} class="mr-1 rounded border-slate-300 text-blue-600" /> Done column</label>
                         <button type="button" data-action="column-up" aria-label="Move ${escapeHtml(column.name)} column left" ${index === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↑</button>
                         <button type="button" data-action="column-down" aria-label="Move ${escapeHtml(column.name)} column right" ${index === columns.length - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↓</button>
@@ -159,10 +167,10 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                 ${labels.map((label) => `
                     <div data-label-id="${escapeHtml(label.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
                         <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Label name for ${escapeHtml(label.name)}" class="${inputClass}" />
-                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" aria-label="Label color for ${escapeHtml(label.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <input data-field="color" type="color" value="${sanitizeCssColor(label.color, '#2563eb')}" aria-label="Label color for ${escapeHtml(label.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
                         <button type="button" data-action="delete-label" aria-label="Delete ${escapeHtml(label.name)} label" class="${dangerButtonClass}">Delete</button>
                     </div>
-                `).join('') || '<p class="m-0 text-sm text-slate-500">No labels yet.</p>'}
+                `).join('') || renderInlineEmpty('No labels yet', 'Add labels to make cards easier to scan.')}
                 <form id="label-form" class="flex flex-wrap gap-2" aria-label="Add label">
                     <input id="label-name" required maxlength="60" placeholder="New label" aria-label="New label name" class="${inputClass} min-w-[220px]" />
                     <input id="label-color" type="color" value="#2563eb" aria-label="New label color" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
@@ -172,8 +180,28 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         `);
     }
 
-    function renderPanel(title: string, body: string): string {
-        return `<section aria-labelledby="panel-${slugify(title)}" class="${panelClass}"><h2 id="panel-${slugify(title)}" class="mt-0 mb-4 text-lg font-bold text-slate-950">${escapeHtml(title)}</h2>${body}</section>`;
+    function renderAdminDialog(): string {
+        if (!activeDialog || !data) return '';
+        if (activeDialog.kind === 'archive-project') {
+            const projectId = activeDialog.projectId;
+            const project = data.projects.find((item) => item.id === projectId);
+            if (!project) return '';
+            return renderConfirmDialog({
+                title: 'Archive project?',
+                message: `Archive "${project.name}"? Its cards remain stored but will be hidden from active board and appointment views.`,
+                confirmLabel: 'Archive project',
+                tone: 'danger',
+            });
+        }
+        const labelId = activeDialog.labelId;
+        const label = data.labels.find((item) => item.id === labelId);
+        if (!label) return '';
+        return renderConfirmDialog({
+            title: 'Delete label?',
+            message: `Delete "${label.name}"? It will be removed from every existing card that uses it.`,
+            confirmLabel: 'Delete label',
+            tone: 'danger',
+        });
     }
 
     function attachEventHandlers(project: Project | undefined, board: Board | undefined, columns: KanbanColumn[]) {
@@ -212,6 +240,26 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
             row.addEventListener('change', async () => updateLabel(row as HTMLElement));
             row.querySelector('[data-action="delete-label"]')?.addEventListener('click', async () => deleteLabel((row as HTMLElement).dataset.labelId!));
         });
+
+        attachAdminDialogHandlers();
+    }
+
+    function attachAdminDialogHandlers(): void {
+        const dialog = element.querySelector<HTMLElement>('[role="dialog"]');
+        dialog?.querySelector<HTMLElement>('button')?.focus();
+        dialog?.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') return;
+            activeDialog = null;
+            render();
+        });
+        element.querySelector('[data-dialog-action="cancel"]')?.addEventListener('click', () => {
+            activeDialog = null;
+            render();
+        });
+        element.querySelector('[data-dialog-action="confirm"]')?.addEventListener('click', async () => {
+            if (activeDialog?.kind === 'archive-project') await confirmArchiveProject(activeDialog.projectId);
+            if (activeDialog?.kind === 'delete-label') await confirmDeleteLabel(activeDialog.labelId);
+        });
     }
 
     async function createProject(nameInput?: string, descriptionInput?: string) {
@@ -246,10 +294,19 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     }
 
     async function archiveProject(project: Project | undefined) {
-        if (!data || !project || !confirm(`Archive project "${project.name}"? Its cards remain stored but will be hidden from active board and appointment views.`)) return;
+        if (!data || !project) return;
+        activeDialog = { kind: 'archive-project', projectId: project.id };
+        render();
+    }
+
+    async function confirmArchiveProject(projectId: string): Promise<void> {
+        if (!data) return;
+        const project = data.projects.find((item) => item.id === projectId);
+        if (!project) return;
         project.archived = true;
         project.updatedAt = new Date().toISOString();
         selectedProjectId = activeProjects().find((item) => item.id !== project.id)?.id ?? '';
+        activeDialog = null;
         await persist(data, 'Project archived');
     }
 
@@ -267,7 +324,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const column = data.columns.find((item) => item.id === row.dataset.columnId);
         if (!column) return;
         column.name = (row.querySelector('[data-field="name"]') as HTMLInputElement).value.trim() || column.name;
-        column.color = (row.querySelector('[data-field="color"]') as HTMLInputElement).value;
+        column.color = sanitizeCssColor((row.querySelector('[data-field="color"]') as HTMLInputElement).value);
         const isDone = (row.querySelector('[data-field="done"]') as HTMLInputElement).checked;
         if (isDone) data.columns.filter((item) => item.boardId === column.boardId).forEach((item) => { item.isDoneColumn = false; });
         column.isDoneColumn = isDone;
@@ -301,16 +358,24 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const label = data.labels.find((item) => item.id === row.dataset.labelId);
         if (!label) return;
         label.name = (row.querySelector('[data-field="name"]') as HTMLInputElement).value.trim() || label.name;
-        label.color = (row.querySelector('[data-field="color"]') as HTMLInputElement).value;
+        label.color = sanitizeCssColor((row.querySelector('[data-field="color"]') as HTMLInputElement).value, '#2563eb');
         await persist(data, 'Label saved');
     }
 
     async function deleteLabel(labelId: string) {
-        if (!data || !confirm('Delete this label? It will be removed from every existing card that uses it.')) return;
+        if (!data) return;
+        activeDialog = { kind: 'delete-label', labelId };
+        render();
+    }
+
+    async function confirmDeleteLabel(labelId: string): Promise<void> {
+        if (!data) return;
         data.labels = data.labels.filter((label) => label.id !== labelId);
         data.cards.forEach((card) => { card.labelIds = card.labelIds.filter((id) => id !== labelId); });
+        activeDialog = null;
         await persist(data, 'Label deleted');
     }
+
 
     function reconcileCompletedCards(boardId: string): void {
         if (!data) return;
@@ -335,10 +400,6 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                 .map((column) => column.id);
         });
         return source;
-    }
-
-    function slugify(value: string): string {
-        return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     }
 
     function createId(prefix: string): string {
