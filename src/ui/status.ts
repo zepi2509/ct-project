@@ -1,17 +1,40 @@
 export type StatusTone = 'info' | 'error' | 'empty';
 
-const toneStyles: Record<StatusTone, { border: string; color: string; icon: string; role: string; live: string }> = {
-    info: { border: '#bfdbfe', color: '#1d4ed8', icon: '⏳', role: 'status', live: 'polite' },
-    error: { border: '#fecaca', color: '#b91c1c', icon: '⚠️', role: 'alert', live: 'assertive' },
-    empty: { border: '#e5e7eb', color: '#475569', icon: '—', role: 'status', live: 'polite' },
+const toneStyles: Record<StatusTone, { icon: string; role: string; live: string; cardClass: string; iconClass: string }> = {
+    info: {
+        icon: '⏳',
+        role: 'status',
+        live: 'polite',
+        cardClass: 'border-blue-200 text-blue-700',
+        iconClass: 'text-blue-600',
+    },
+    error: {
+        icon: '⚠️',
+        role: 'alert',
+        live: 'assertive',
+        cardClass: 'border-red-200 text-red-700',
+        iconClass: 'text-red-600',
+    },
+    empty: {
+        icon: '—',
+        role: 'status',
+        live: 'polite',
+        cardClass: 'border-slate-200 text-slate-600',
+        iconClass: 'text-slate-500',
+    },
 };
 
 export function renderUiStyles(): string {
     return `
         <style>
             .ct-projects-shell *, .ct-projects-panel * { box-sizing: border-box; }
+            .ct-projects-shell, .ct-projects-panel { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+            .ct-projects-board-scroll { scrollbar-width: thin; scrollbar-color: rgb(148 163 184) transparent; }
+            .ct-projects-card-lift { transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease; }
+            .ct-projects-card-lift:hover { transform: translateY(-1px); }
             .ct-projects-shell button:disabled, .ct-projects-panel button:disabled,
-            .ct-projects-shell select:disabled, .ct-projects-panel select:disabled {
+            .ct-projects-shell select:disabled, .ct-projects-panel select:disabled,
+            .ct-projects-shell input:disabled, .ct-projects-panel input:disabled {
                 opacity: 0.55;
                 cursor: not-allowed;
             }
@@ -20,10 +43,10 @@ export function renderUiStyles(): string {
             .ct-projects-shell select:focus-visible, .ct-projects-panel select:focus-visible,
             .ct-projects-shell details:focus-visible, .ct-projects-panel details:focus-visible,
             .ct-projects-shell article:focus-visible, .ct-projects-panel article:focus-visible {
-                outline: 3px solid #93c5fd;
+                outline: 3px solid rgb(147 197 253);
                 outline-offset: 2px;
             }
-            .ct-projects-muted { color: #64748b; }
+            .ct-projects-muted { color: rgb(100 116 139); }
             @media (max-width: 760px) {
                 .ct-projects-shell { padding: 1rem !important; }
                 .ct-projects-responsive-grid { grid-template-columns: 1fr !important; }
@@ -35,10 +58,12 @@ export function renderUiStyles(): string {
 export function renderStatusCard(message: string, tone: StatusTone = 'info', detail = ''): string {
     const style = toneStyles[tone];
     return `
-        <div role="${style.role}" aria-live="${style.live}" style="background: #fff; border: 1px solid ${style.border}; border-radius: 10px; padding: 2rem; text-align: center; color: ${style.color}; box-shadow: 0 1px 2px rgba(15,23,42,0.08);">
-            <div aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.75rem;">${style.icon}</div>
-            <p style="margin: 0; font-weight: 600;">${escapeHtml(message)}</p>
-            ${detail ? `<p style="margin: 0.5rem 0 0; color: #64748b; font-size: 0.9rem;">${escapeHtml(detail)}</p>` : ''}
+        <div role="${style.role}" aria-live="${style.live}" class="card border bg-base-100 shadow-sm ${style.cardClass}">
+            <div class="card-body items-center p-8 text-center">
+                <div aria-hidden="true" class="mb-1 text-3xl ${style.iconClass}">${style.icon}</div>
+                <p class="m-0 font-semibold">${escapeHtml(message)}</p>
+                ${detail ? `<p class="mt-2 mb-0 text-sm text-base-content/60">${escapeHtml(detail)}</p>` : ''}
+            </div>
         </div>
     `;
 }
@@ -46,17 +71,28 @@ export function renderStatusCard(message: string, tone: StatusTone = 'info', det
 export function renderPageShell(title: string, description: string, content: string): string {
     return `
         ${renderUiStyles()}
-        <main class="ct-projects-shell" style="min-height: 100vh; background: #f8fafc; padding: 2rem; color: #0f172a;">
-            <div style="max-width: 1200px; margin: 0 auto;">
-                <header style="background: linear-gradient(135deg, #fff 0%, #eff6ff 100%); border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 8px 24px rgba(15,23,42,0.08);">
-                    <h1 style="margin: 0 0 0.5rem; font-size: clamp(1.5rem, 3vw, 2rem);">${escapeHtml(title)}</h1>
-                    <p style="margin: 0; color: #64748b;">${escapeHtml(description)}</p>
+        <main data-theme="light" class="ct-projects-shell min-h-screen bg-base-200 px-4 py-6 text-base-content sm:px-6 lg:px-8">
+            <div class="mx-auto max-w-7xl">
+                <header class="hero mb-6 overflow-hidden rounded-3xl border border-base-300 bg-gradient-to-br from-primary/10 via-base-100 to-secondary/10 shadow-xl shadow-base-300/40">
+                    <div class="hero-content w-full justify-start p-6 sm:p-8">
+                        <div class="max-w-3xl">
+                            <div class="badge badge-primary badge-outline mb-3 tracking-[0.18em]">ChurchTools Projects</div>
+                            <h1 class="m-0 text-3xl font-bold tracking-tight text-base-content sm:text-4xl">${escapeHtml(title)}</h1>
+                            <p class="mt-3 mb-0 text-base text-base-content/65">${escapeHtml(description)}</p>
+                        </div>
+                    </div>
                 </header>
                 ${content}
             </div>
         </main>
     `;
 }
+
+export const inputClass = 'input input-bordered w-full bg-base-100 focus:outline-primary';
+export const primaryButtonClass = 'btn btn-primary shadow-sm';
+export const secondaryButtonClass = 'btn btn-outline btn-neutral bg-base-100';
+export const dangerButtonClass = 'btn btn-error btn-outline bg-base-100';
+export const panelClass = 'card border border-base-300 bg-base-100 p-5 shadow-sm';
 
 export function escapeHtml(value: unknown): string {
     return String(value ?? '')

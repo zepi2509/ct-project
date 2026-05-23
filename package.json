@@ -22,7 +22,10 @@
     },
     "devDependencies": {
         "@churchtools/churchtools-client": "^1.4.0",
+        "@tailwindcss/vite": "^4.1.0",
         "@types/node": "^24.3.0",
+        "daisyui": "^5.5.20",
+        "tailwindcss": "^4.1.0",
         "typescript": "^5.9.2",
         "vite": "^7.1.2"
     }

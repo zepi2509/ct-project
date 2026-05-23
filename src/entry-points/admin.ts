@@ -3,7 +3,8 @@ import type { AdminData } from '@churchtools/extension-points/admin';
 import type { Board, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
 import { DEFAULT_COLUMN_NAMES } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
-import { escapeHtml, renderPageShell, renderStatusCard } from '../ui/status';
+import { mountDaisy } from '../ui/daisy';
+import { dangerButtonClass, escapeHtml, inputClass, panelClass, primaryButtonClass, renderPageShell, renderStatusCard, secondaryButtonClass } from '../ui/status';
 
 const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element, KEY }) => {
     console.log('[Admin] Initializing Kanban settings');
@@ -39,6 +40,11 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         emit('notification:show', { message, type: 'success', duration: 2500 });
     }
 
+    function setHtml(html: string): void {
+        element.innerHTML = html;
+        mountDaisy();
+    }
+
     function activeProjects(): Project[] {
         return data?.projects.filter((project) => !project.archived) ?? [];
     }
@@ -61,17 +67,17 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     function render() {
         if (isLoading) {
-            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Loading settings...'));
+            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Loading settings...')));
             return;
         }
 
         if (errorMessage) {
-            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Unable to load settings', 'error', errorMessage));
+            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('Unable to load settings', 'error', errorMessage)));
             return;
         }
 
         if (!data) {
-            element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('No project data available', 'empty'));
+            setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', renderStatusCard('No project data available', 'empty')));
             return;
         }
 
@@ -81,23 +87,23 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const labels = project ? projectLabels(project.id) : [];
 
         const content = `
-            <section style="display: grid; gap: 1rem;">
+            <section class="grid gap-4">
                 ${renderIntegrationSettings()}
                 ${renderProjectSettings(project)}
                 ${project && board ? renderColumnSettings(columns) : renderStatusCard('Create a project to manage board columns.', 'empty')}
                 ${project ? renderLabelSettings(labels) : renderStatusCard('Create a project to manage labels.', 'empty')}
-                <div style="font-size: 0.85rem; color: #64748b;">Extension: ${escapeHtml(adminData.extensionInfo?.name ?? 'ChurchTools Projects')} ${escapeHtml(adminData.extensionInfo?.version ?? '')}</div>
+                <div class="text-sm text-slate-500">Extension: ${escapeHtml(adminData.extensionInfo?.name ?? 'ChurchTools Projects')} ${escapeHtml(adminData.extensionInfo?.version ?? '')}</div>
             </section>
         `;
 
-        element.innerHTML = renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', content);
+        setHtml(renderPageShell('Project administration', 'Configure Kanban projects, columns, labels, and integrations.', content));
         attachEventHandlers(project, board, columns);
     }
 
     function renderIntegrationSettings(): string {
         return renderPanel('Contextual integrations', `
-            <label style="display: flex; align-items: center; gap: 0.6rem; color: #334155;">
-                <input id="context-toggle" type="checkbox" ${data?.settings.contextualIntegrationsEnabled ? 'checked' : ''} />
+            <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input id="context-toggle" type="checkbox" ${data?.settings.contextualIntegrationsEnabled ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                 Enable appointment details card linking
             </label>
         `);
@@ -106,21 +112,21 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
     function renderProjectSettings(project: Project | undefined): string {
         const projects = activeProjects();
         return renderPanel('Projects', `
-            <div style="display: grid; gap: 1rem;">
-                <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">
+            <div class="grid gap-4">
+                <label class="grid gap-1.5 text-sm font-semibold text-slate-700">
                     Active project
-                    <select id="project-select" style="${inputStyle()}">
+                    <select id="project-select" class="${inputClass}">
                         ${projects.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project?.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
                     </select>
                 </label>
-                <form id="project-form" class="ct-projects-responsive-grid" style="display: grid; gap: 0.75rem; grid-template-columns: 1fr 2fr auto; align-items: end;" aria-label="Project details">
-                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" autocomplete="off" style="${inputStyle()}" /></label>
-                    <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" autocomplete="off" style="${inputStyle()}" /></label>
-                    <button type="submit" style="${buttonStyle()}">${project ? 'Update project' : 'Create project'}</button>
+                <form id="project-form" class="ct-projects-responsive-grid grid grid-cols-[1fr_2fr_auto] items-end gap-3" aria-label="Project details">
+                    <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Name<input id="project-name" value="${escapeHtml(project?.name ?? '')}" required maxlength="100" autocomplete="off" class="${inputClass}" /></label>
+                    <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Description<input id="project-description" value="${escapeHtml(project?.description ?? '')}" maxlength="240" autocomplete="off" class="${inputClass}" /></label>
+                    <button type="submit" class="${primaryButtonClass}">${project ? 'Update project' : 'Create project'}</button>
                 </form>
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <button id="new-project" type="button" style="${buttonStyle('#16a34a')}">Create new project</button>
-                    <button id="archive-project" type="button" ${!project ? 'disabled' : ''} style="${buttonStyle('#dc2626')}">Archive selected project</button>
+                <div class="flex flex-wrap gap-2">
+                    <button id="new-project" type="button" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Create new project</button>
+                    <button id="archive-project" type="button" ${!project ? 'disabled' : ''} class="${dangerButtonClass}">Archive selected project</button>
                 </div>
             </div>
         `);
@@ -128,20 +134,20 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     function renderColumnSettings(columns: KanbanColumn[]): string {
         return renderPanel('Board columns', `
-            <div style="display: grid; gap: 0.75rem;">
+            <div class="grid gap-3">
                 ${columns.map((column, index) => `
-                    <div data-column-id="${escapeHtml(column.id)}" class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: 1fr 110px 130px auto auto; gap: 0.5rem; align-items: center;">
-                        <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Column name for ${escapeHtml(column.name)}" style="${inputStyle()}" />
-                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" style="height: 2.45rem;" />
-                        <label style="font-size: 0.85rem;"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} /> Done column</label>
-                        <button type="button" data-action="column-up" aria-label="Move ${escapeHtml(column.name)} column left" ${index === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑</button>
-                        <button type="button" data-action="column-down" aria-label="Move ${escapeHtml(column.name)} column right" ${index === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">↓</button>
+                    <div data-column-id="${escapeHtml(column.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_130px_auto_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <input data-field="name" value="${escapeHtml(column.name)}" aria-label="Column name for ${escapeHtml(column.name)}" class="${inputClass}" />
+                        <input data-field="color" type="color" value="${escapeHtml(column.color)}" aria-label="Column color for ${escapeHtml(column.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <label class="text-sm text-slate-700"><input data-field="done" type="checkbox" ${column.isDoneColumn ? 'checked' : ''} class="mr-1 rounded border-slate-300 text-blue-600" /> Done column</label>
+                        <button type="button" data-action="column-up" aria-label="Move ${escapeHtml(column.name)} column left" ${index === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↑</button>
+                        <button type="button" data-action="column-down" aria-label="Move ${escapeHtml(column.name)} column right" ${index === columns.length - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-3">↓</button>
                     </div>
                 `).join('')}
-                <form id="column-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Add board column">
-                    <input id="column-name" required maxlength="80" placeholder="New column" aria-label="New column name" style="${inputStyle('220px')}" />
-                    <input id="column-color" type="color" value="#64748b" aria-label="New column color" style="height: 2.45rem;" />
-                    <button type="submit" style="${buttonStyle('#16a34a')}">Add column</button>
+                <form id="column-form" class="flex flex-wrap gap-2" aria-label="Add board column">
+                    <input id="column-name" required maxlength="80" placeholder="New column" aria-label="New column name" class="${inputClass} min-w-[220px]" />
+                    <input id="column-color" type="color" value="#64748b" aria-label="New column color" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
+                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Add column</button>
                 </form>
             </div>
         `);
@@ -149,25 +155,25 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
 
     function renderLabelSettings(labels: Label[]): string {
         return renderPanel('Labels', `
-            <div style="display: grid; gap: 0.75rem;">
+            <div class="grid gap-3">
                 ${labels.map((label) => `
-                    <div data-label-id="${escapeHtml(label.id)}" class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: 1fr 110px auto; gap: 0.5rem; align-items: center;">
-                        <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Label name for ${escapeHtml(label.name)}" style="${inputStyle()}" />
-                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" aria-label="Label color for ${escapeHtml(label.name)}" style="height: 2.45rem;" />
-                        <button type="button" data-action="delete-label" aria-label="Delete ${escapeHtml(label.name)} label" style="${buttonStyle('#dc2626')}">Delete</button>
+                    <div data-label-id="${escapeHtml(label.id)}" class="ct-projects-responsive-grid grid grid-cols-[1fr_110px_auto] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <input data-field="name" value="${escapeHtml(label.name)}" aria-label="Label name for ${escapeHtml(label.name)}" class="${inputClass}" />
+                        <input data-field="color" type="color" value="${escapeHtml(label.color)}" aria-label="Label color for ${escapeHtml(label.name)}" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+                        <button type="button" data-action="delete-label" aria-label="Delete ${escapeHtml(label.name)} label" class="${dangerButtonClass}">Delete</button>
                     </div>
-                `).join('') || '<p style="margin: 0; color: #64748b;">No labels yet.</p>'}
-                <form id="label-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Add label">
-                    <input id="label-name" required maxlength="60" placeholder="New label" aria-label="New label name" style="${inputStyle('220px')}" />
-                    <input id="label-color" type="color" value="#2563eb" aria-label="New label color" style="height: 2.45rem;" />
-                    <button type="submit" style="${buttonStyle('#16a34a')}">Add label</button>
+                `).join('') || '<p class="m-0 text-sm text-slate-500">No labels yet.</p>'}
+                <form id="label-form" class="flex flex-wrap gap-2" aria-label="Add label">
+                    <input id="label-name" required maxlength="60" placeholder="New label" aria-label="New label name" class="${inputClass} min-w-[220px]" />
+                    <input id="label-color" type="color" value="#2563eb" aria-label="New label color" class="h-10 rounded-lg border border-slate-300 bg-white p-1" />
+                    <button type="submit" class="${secondaryButtonClass} border-green-600 text-green-700 hover:bg-green-50">Add label</button>
                 </form>
             </div>
         `);
     }
 
     function renderPanel(title: string, body: string): string {
-        return `<section aria-labelledby="panel-${slugify(title)}" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);"><h2 id="panel-${slugify(title)}" style="margin: 0 0 1rem; font-size: 1.15rem;">${escapeHtml(title)}</h2>${body}</section>`;
+        return `<section aria-labelledby="panel-${slugify(title)}" class="${panelClass}"><h2 id="panel-${slugify(title)}" class="mt-0 mb-4 text-lg font-bold text-slate-950">${escapeHtml(title)}</h2>${body}</section>`;
     }
 
     function attachEventHandlers(project: Project | undefined, board: Board | undefined, columns: KanbanColumn[]) {
@@ -265,6 +271,7 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         const isDone = (row.querySelector('[data-field="done"]') as HTMLInputElement).checked;
         if (isDone) data.columns.filter((item) => item.boardId === column.boardId).forEach((item) => { item.isDoneColumn = false; });
         column.isDoneColumn = isDone;
+        reconcileCompletedCards(column.boardId);
         await persist(data, 'Column saved');
     }
 
@@ -305,6 +312,21 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
         await persist(data, 'Label deleted');
     }
 
+    function reconcileCompletedCards(boardId: string): void {
+        if (!data) return;
+        const doneColumnIds = new Set(data.columns.filter((column) => column.boardId === boardId && column.isDoneColumn).map((column) => column.id));
+        const now = new Date().toISOString();
+        data.cards
+            .filter((card) => card.boardId === boardId)
+            .forEach((card) => {
+                const shouldBeCompleted = doneColumnIds.has(card.columnId);
+                const nextCompletedAt = shouldBeCompleted ? (card.completedAt ?? now) : null;
+                if (card.completedAt === nextCompletedAt) return;
+                card.completedAt = nextCompletedAt;
+                card.updatedAt = now;
+            });
+    }
+
     function normalizeBoardReferences(source: KanbanData): KanbanData {
         source.boards.forEach((board) => {
             board.columnIds = source.columns
@@ -313,14 +335,6 @@ const adminEntryPoint: EntryPoint<AdminData> = ({ data: adminData, emit, element
                 .map((column) => column.id);
         });
         return source;
-    }
-
-    function inputStyle(minWidth = '0'): string {
-        return `min-width: ${minWidth}; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;`;
-    }
-
-    function buttonStyle(color = '#2563eb'): string {
-        return `padding: 0.62rem 0.9rem; border: 1px solid ${color}; border-radius: 8px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; transition: background 120ms ease, opacity 120ms ease;`;
     }
 
     function slugify(value: string): string {

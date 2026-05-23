@@ -2,7 +2,8 @@ import type { EntryPoint } from '../lib/main';
 import type { MainModuleData } from '@churchtools/extension-points/main';
 import type { Board, Card, KanbanColumn, KanbanData, Label, Project } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
-import { escapeHtml, renderPageShell, renderStatusCard } from '../ui/status';
+import { mountDaisy } from '../ui/daisy';
+import { dangerButtonClass, escapeHtml, inputClass, renderPageShell, renderStatusCard, secondaryButtonClass } from '../ui/status';
 
 const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     console.log('[Main] Initializing Kanban board');
@@ -37,6 +38,11 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
         render();
     }
 
+    function setHtml(html: string): void {
+        element.innerHTML = html;
+        mountDaisy();
+    }
+
     function activeProject(): Project | undefined {
         return data?.projects.find((project) => project.id === selectedProjectId && !project.archived)
             ?? data?.projects.find((project) => !project.archived);
@@ -62,63 +68,85 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
 
     function render() {
         if (isLoading) {
-            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Loading board...'));
+            setHtml(renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Loading board...')));
             return;
         }
 
         if (errorMessage) {
-            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Unable to load board', 'error', errorMessage));
+            setHtml(renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('Unable to load board', 'error', errorMessage)));
             return;
         }
 
         const project = activeProject();
         if (!data || !project) {
-            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No active projects found', 'empty', 'Open admin settings to create a project.'));
+            setHtml(renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No active projects found', 'empty', 'Open admin settings to create a project.')));
             return;
         }
 
         const board = activeBoard(project.id);
         if (!board) {
-            element.innerHTML = renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No board found for this project', 'empty'));
+            setHtml(renderPageShell('Project board', 'Track team work across ChurchTools projects.', renderStatusCard('No board found for this project', 'empty')));
             return;
         }
 
         const columns = boardColumns(board.id);
         const labels = projectLabels(project.id);
+        const cards = columns.flatMap((column) => columnCards(column.id));
+        const doneCards = cards.filter((card) => columns.find((column) => column.id === card.columnId)?.isDoneColumn).length;
         const content = `
-            <section class="ct-projects-responsive-grid" style="display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: 1rem; justify-content: space-between; align-items: end; margin-bottom: 1rem;">
-                <label style="display: grid; gap: 0.35rem; font-weight: 600; color: #334155;">
-                    Project
-                    <select id="project-select" aria-label="Select active project" style="min-width: 240px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;">
-                        ${data.projects.filter((item) => !item.archived).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
-                    </select>
-                </label>
-                <form id="create-card-form" style="display: flex; gap: 0.5rem; flex-wrap: wrap;" aria-label="Create a card">
-                    <input id="new-card-title" required maxlength="120" placeholder="New card title" aria-label="New card title" style="min-width: 260px; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
-                    <button type="submit" ${columns.length ? '' : 'disabled'} style="padding: 0.65rem 1rem; border: 0; border-radius: 8px; background: #2563eb; color: white; font-weight: 700; cursor: pointer;">Create card</button>
-                </form>
+            <section class="card mb-5 border border-base-300 bg-base-100 shadow-sm">
+                <div class="card-body gap-5 p-5">
+                    <div class="ct-projects-responsive-grid grid grid-cols-[minmax(220px,1fr)_auto] items-end justify-between gap-4">
+                        <label class="form-control grid gap-1.5 text-sm font-semibold text-base-content/75">
+                            <span class="label-text font-semibold">Project</span>
+                            <select id="project-select" aria-label="Select active project" class="${inputClass}">
+                                ${data.projects.filter((item) => !item.archived).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === project.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`).join('')}
+                            </select>
+                        </label>
+                        <form id="create-card-form" class="join w-full justify-end sm:w-auto" aria-label="Create a card">
+                            <input id="new-card-title" required maxlength="120" placeholder="New card title" aria-label="New card title" class="input input-bordered join-item min-w-[260px] bg-base-100" />
+                            <button type="submit" ${columns.length ? '' : 'disabled'} class="btn btn-primary join-item">Create card</button>
+                        </form>
+                    </div>
+                    <div class="stats stats-vertical border border-base-300 bg-base-200 shadow-sm sm:stats-horizontal">
+                        <div class="stat py-3">
+                            <div class="stat-title">Active cards</div>
+                            <div class="stat-value text-primary">${cards.length}</div>
+                        </div>
+                        <div class="stat py-3">
+                            <div class="stat-title">Workflow columns</div>
+                            <div class="stat-value text-secondary">${columns.length}</div>
+                        </div>
+                        <div class="stat py-3">
+                            <div class="stat-title">Completed</div>
+                            <div class="stat-value text-success">${doneCards}</div>
+                        </div>
+                    </div>
+                </div>
             </section>
             ${columns.length ? `
-                <section aria-label="Kanban board columns" style="display: grid; grid-template-columns: repeat(${Math.max(columns.length, 1)}, minmax(240px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem;">
+                <section aria-label="Kanban board columns" class="ct-projects-board-scroll grid gap-4 overflow-x-auto pb-3" style="grid-template-columns: repeat(${Math.max(columns.length, 1)}, minmax(260px, 1fr));">
                     ${columns.map((column, columnIndex) => renderColumn(column, columns, columnIndex, labels)).join('')}
                 </section>
             ` : renderStatusCard('No columns configured for this board', 'empty', 'Open admin settings to add workflow columns before creating cards.')}
         `;
 
-        element.innerHTML = renderPageShell(project.name, project.description || 'Track cards across board columns.', content);
+        setHtml(renderPageShell(project.name, project.description || 'Track cards across board columns.', content));
         attachEventHandlers(columns, labels, board, project);
     }
 
     function renderColumn(column: KanbanColumn, columns: KanbanColumn[], columnIndex: number, labels: Label[]): string {
         const cards = columnCards(column.id);
         return `
-            <article data-column-id="${escapeHtml(column.id)}" role="region" aria-labelledby="column-${escapeHtml(column.id)}" style="min-width: 240px; background: #f1f5f9; border: 1px solid #e2e8f0; border-top: 4px solid ${escapeHtml(column.color)}; border-radius: 12px; padding: 0.75rem;">
-                <h2 id="column-${escapeHtml(column.id)}" style="display: flex; justify-content: space-between; align-items: center; margin: 0 0 0.75rem; font-size: 1rem; color: #0f172a;">
-                    <span>${escapeHtml(column.name)}</span>
-                    <span aria-label="${cards.length} cards" style="font-size: 0.8rem; color: #64748b;">${cards.length}</span>
-                </h2>
-                <div style="display: grid; gap: 0.75rem;">
-                    ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : `<div style="padding: 1rem; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b; text-align: center; background: #fff;">No cards</div>`}
+            <article data-column-id="${escapeHtml(column.id)}" role="region" aria-labelledby="column-${escapeHtml(column.id)}" class="card min-w-[260px] border border-base-300 bg-base-200 shadow-sm" style="border-top: 4px solid ${escapeHtml(column.color)};">
+                <div class="card-body gap-3 p-3">
+                    <h2 id="column-${escapeHtml(column.id)}" class="m-0 flex items-center justify-between text-base font-bold text-base-content">
+                        <span>${escapeHtml(column.name)}</span>
+                        <span aria-label="${cards.length} cards" class="badge badge-neutral badge-outline">${cards.length}</span>
+                    </h2>
+                    <div class="grid gap-3">
+                        ${cards.length ? cards.map((card, cardIndex) => renderCard(card, labels, columns, columnIndex, cardIndex, cards.length)).join('') : `<div class="rounded-box border border-dashed border-base-300 bg-base-100 p-4 text-center text-sm text-base-content/55">No cards</div>`}
+                    </div>
                 </div>
             </article>
         `;
@@ -127,28 +155,26 @@ const mainEntryPoint: EntryPoint<MainModuleData> = ({ element, KEY }) => {
     function renderCard(card: Card, labels: Label[], columns: KanbanColumn[], columnIndex: number, cardIndex: number, columnCardCount: number): string {
         const cardLabels = labels.filter((label) => card.labelIds.includes(label.id));
         return `
-            <article data-card-id="${escapeHtml(card.id)}" draggable="true" tabindex="0" aria-labelledby="card-${escapeHtml(card.id)}" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.08);">
-                <h3 id="card-${escapeHtml(card.id)}" style="margin: 0 0 0.5rem; font-size: 1rem;">${escapeHtml(card.title)}</h3>
-                ${card.description ? `<p style="margin: 0 0 0.75rem; color: #475569; font-size: 0.9rem; white-space: pre-wrap;">${escapeHtml(card.description)}</p>` : ''}
-                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                    ${cardLabels.map((label) => `<span style="background: ${escapeHtml(label.color)}; color: white; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem; font-weight: 700;">${escapeHtml(label.name)}</span>`).join('')}
-                    ${card.dueDate ? `<span style="background: #e0f2fe; color: #075985; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem;">Due ${escapeHtml(card.dueDate)}</span>` : ''}
-                    ${card.assigneePersonId ? `<span style="background: #f1f5f9; color: #334155; border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.72rem;">Person #${card.assigneePersonId}</span>` : ''}
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem;">
-                    <button type="button" data-action="move-left" aria-label="Move ${escapeHtml(card.title)} to previous column" ${columnIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">← Move</button>
-                    <button type="button" data-action="move-right" aria-label="Move ${escapeHtml(card.title)} to next column" ${columnIndex === columns.length - 1 ? 'disabled' : ''} style="${buttonStyle()}">Move →</button>
-                    <button type="button" data-action="move-up" aria-label="Move ${escapeHtml(card.title)} up in this column" ${cardIndex === 0 ? 'disabled' : ''} style="${buttonStyle()}">↑ Order</button>
-                    <button type="button" data-action="move-down" aria-label="Move ${escapeHtml(card.title)} down in this column" ${cardIndex === columnCardCount - 1 ? 'disabled' : ''} style="${buttonStyle()}">Order ↓</button>
-                    <button type="button" data-action="edit" aria-label="Edit ${escapeHtml(card.title)}" style="${buttonStyle('#475569')}">Edit</button>
-                    <button type="button" data-action="archive" aria-label="Archive ${escapeHtml(card.title)}" style="${buttonStyle('#dc2626')}">Archive</button>
+            <article data-card-id="${escapeHtml(card.id)}" draggable="true" tabindex="0" aria-labelledby="card-${escapeHtml(card.id)}" class="ct-projects-card-lift card border border-base-300 bg-base-100 shadow-sm hover:border-primary/30 hover:shadow-md">
+                <div class="card-body gap-3 p-4">
+                    <h3 id="card-${escapeHtml(card.id)}" class="m-0 text-base font-semibold text-base-content">${escapeHtml(card.title)}</h3>
+                    ${card.description ? `<p class="m-0 whitespace-pre-wrap text-sm text-base-content/65">${escapeHtml(card.description)}</p>` : ''}
+                    <div class="flex flex-wrap gap-1.5">
+                        ${cardLabels.map((label) => `<span class="badge border-0 text-white" style="background: ${escapeHtml(label.color)};">${escapeHtml(label.name)}</span>`).join('')}
+                        ${card.dueDate ? `<span class="badge badge-info badge-outline">Due ${escapeHtml(card.dueDate)}</span>` : ''}
+                        ${card.assigneePersonId ? `<span class="badge badge-ghost">Person #${card.assigneePersonId}</span>` : ''}
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" data-action="move-left" aria-label="Move ${escapeHtml(card.title)} to previous column" ${columnIndex === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-2 py-1.5">← Move</button>
+                    <button type="button" data-action="move-right" aria-label="Move ${escapeHtml(card.title)} to next column" ${columnIndex === columns.length - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-2 py-1.5">Move →</button>
+                    <button type="button" data-action="move-up" aria-label="Move ${escapeHtml(card.title)} up in this column" ${cardIndex === 0 ? 'disabled' : ''} class="${secondaryButtonClass} px-2 py-1.5">↑ Order</button>
+                    <button type="button" data-action="move-down" aria-label="Move ${escapeHtml(card.title)} down in this column" ${cardIndex === columnCardCount - 1 ? 'disabled' : ''} class="${secondaryButtonClass} px-2 py-1.5">Order ↓</button>
+                    <button type="button" data-action="edit" aria-label="Edit ${escapeHtml(card.title)}" class="${secondaryButtonClass} px-2 py-1.5">Edit</button>
+                    <button type="button" data-action="archive" aria-label="Archive ${escapeHtml(card.title)}" class="${dangerButtonClass} px-2 py-1.5">Archive</button>
+                    </div>
                 </div>
             </article>
         `;
-    }
-
-    function buttonStyle(color = '#2563eb'): string {
-        return `padding: 0.4rem; border: 1px solid ${color}; border-radius: 7px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; transition: background 120ms ease, opacity 120ms ease;`;
     }
 
     function attachEventHandlers(columns: KanbanColumn[], labels: Label[], board: Board, project: Project) {

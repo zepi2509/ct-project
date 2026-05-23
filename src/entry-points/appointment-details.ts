@@ -2,7 +2,8 @@ import type { EntryPoint } from '../lib/main';
 import type { AppointmentDialogDetailData } from '@churchtools/extension-points/appointment-dialog-detail';
 import type { Board, Card, KanbanColumn, KanbanData, Project } from '../domain/kanban';
 import { KanbanStorageService } from '../services/kanban-storage';
-import { escapeHtml, renderStatusCard, renderUiStyles } from '../ui/status';
+import { mountDaisy } from '../ui/daisy';
+import { escapeHtml, inputClass, panelClass, primaryButtonClass, renderStatusCard, renderUiStyles, secondaryButtonClass } from '../ui/status';
 
 const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     data,
@@ -43,14 +44,19 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         console.log('[AppointmentDetails] Dialog is closing');
     });
 
+    function setPanelHtml(content: string): void {
+        element.innerHTML = `${renderUiStyles()}<section data-theme="light" class="ct-projects-panel bg-base-200 p-4 text-base-content">${content}</section>`;
+        mountDaisy();
+    }
+
     function render() {
         if (isLoading) {
-            element.innerHTML = `${renderUiStyles()}<div class="ct-projects-panel" style="padding: 1rem;">${renderStatusCard('Loading appointment tasks...')}</div>`;
+            setPanelHtml(renderStatusCard('Loading appointment tasks...'));
             return;
         }
 
         if (errorMessage) {
-            element.innerHTML = `${renderUiStyles()}<div class="ct-projects-panel" style="padding: 1rem;">${renderStatusCard('Unable to load appointment tasks', 'error', errorMessage)}</div>`;
+            setPanelHtml(renderStatusCard('Unable to load appointment tasks', 'error', errorMessage));
             return;
         }
 
@@ -58,12 +64,12 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         const appointmentTitle = getAppointmentTitle(currentAppointment);
 
         if (!kanbanData?.settings.contextualIntegrationsEnabled) {
-            element.innerHTML = `${renderUiStyles()}<div class="ct-projects-panel" style="padding: 1rem;">${renderStatusCard('Kanban appointment linking is disabled', 'empty', 'Enable contextual integrations in Kanban Settings to use appointment tasks.')}</div>`;
+            setPanelHtml(renderStatusCard('Kanban appointment linking is disabled', 'empty', 'Enable contextual integrations in Kanban Settings to use appointment tasks.'));
             return;
         }
 
         if (!appointmentId || !kanbanData) {
-            element.innerHTML = `${renderUiStyles()}<div class="ct-projects-panel" style="padding: 1rem;">${renderStatusCard('No appointment context available', 'empty', 'Save or select an appointment before linking Kanban cards.')}</div>`;
+            setPanelHtml(renderStatusCard('No appointment context available', 'empty', 'Save or select an appointment before linking Kanban cards.'));
             return;
         }
 
@@ -75,26 +81,27 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         const linkedCards = cardsForAppointment(appointmentId);
         const unlinkedCards = activeCards().filter((card) => !card.churchToolsContext);
 
-        element.innerHTML = `
-            ${renderUiStyles()}
-            <section class="ct-projects-panel" aria-labelledby="appointment-kanban-heading" style="padding: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; color: #0f172a;">
-                <header style="display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1rem;">
+        setPanelHtml(`
+            <div aria-labelledby="appointment-kanban-heading" class="card border border-base-300 bg-base-100 shadow-sm">
+                <div class="card-body gap-4 p-4">
+                <header class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h3 id="appointment-kanban-heading" style="margin: 0 0 0.25rem; font-size: 1.1rem;">Kanban tasks</h3>
-                        <p style="margin: 0; color: #64748b; font-size: 0.9rem;">Linked to ${escapeHtml(appointmentTitle)} (#${escapeHtml(appointmentId)})</p>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">ChurchTools Projects</p>
+                        <h3 id="appointment-kanban-heading" class="m-0 text-lg font-bold text-slate-950">Kanban tasks</h3>
+                        <p class="mt-1 mb-0 text-sm text-slate-500">Linked to ${escapeHtml(appointmentTitle)} (#${escapeHtml(appointmentId)})</p>
                     </div>
-                    <span style="background: #dbeafe; color: #1d4ed8; border-radius: 999px; padding: 0.2rem 0.55rem; font-size: 0.78rem; font-weight: 700;">${linkedCards.length} linked</span>
+                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">${linkedCards.length} linked</span>
                 </header>
 
-                <div style="display: grid; gap: 1rem;">
-                    <form id="create-linked-card" class="ct-projects-responsive-grid" style="display: grid; gap: 0.5rem; grid-template-columns: minmax(180px, 1fr) minmax(160px, 220px) auto; align-items: end;" aria-label="Create linked appointment card">
-                        <label style="display: grid; gap: 0.3rem; font-weight: 600; color: #334155;">New card
-                            <input id="new-card-title" required maxlength="120" value="${escapeHtml(appointmentTitle)}" ${canCreateLinkedCard ? '' : 'disabled'} style="${inputStyle()}" />
+                <div class="grid gap-4">
+                    <form id="create-linked-card" class="ct-projects-responsive-grid grid grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_auto] items-end gap-2" aria-label="Create linked appointment card">
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700">New card
+                            <input id="new-card-title" required maxlength="120" value="${escapeHtml(appointmentTitle)}" ${canCreateLinkedCard ? '' : 'disabled'} class="${inputClass}" />
                         </label>
-                        <label style="display: grid; gap: 0.3rem; font-weight: 600; color: #334155;">Project
-                            <select id="project-select" ${canCreateLinkedCard ? '' : 'disabled'} style="${inputStyle()}">${projects.length ? projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`).join('') : '<option>No active projects</option>'}</select>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700">Project
+                            <select id="project-select" ${canCreateLinkedCard ? '' : 'disabled'} class="${inputClass}">${projects.length ? projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`).join('') : '<option>No active projects</option>'}</select>
                         </label>
-                        <button type="submit" ${canCreateLinkedCard ? '' : 'disabled'} style="${buttonStyle('#2563eb')}">Create linked card</button>
+                        <button type="submit" ${canCreateLinkedCard ? '' : 'disabled'} class="${primaryButtonClass}">Create linked card</button>
                     </form>
 
                     ${canCreateLinkedCard ? '' : renderStatusCard('No project board is ready for appointment cards', 'empty', 'Create an active project with at least one board column in Kanban Settings.')}
@@ -102,18 +109,19 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
                     ${renderLinkExisting(unlinkedCards)}
                     ${renderAppointmentMetadata(currentAppointment)}
                 </div>
-            </section>
-        `;
+                </div>
+            </div>
+        `);
 
         attachEventHandlers(appointmentId, appointmentTitle);
     }
 
     function renderLinkedCards(cards: Card[]): string {
         return `
-            <section style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem;">
-                <h4 style="margin: 0 0 0.75rem; font-size: 0.95rem;">Linked cards</h4>
-                <div style="display: grid; gap: 0.6rem;">
-                    ${cards.length ? cards.map(renderLinkedCard).join('') : '<p style="margin: 0; color: #64748b;">No cards are linked to this appointment yet.</p>'}
+            <section class="${panelClass}">
+                <h4 class="mb-3 mt-0 text-base font-bold text-slate-900">Linked cards</h4>
+                <div class="grid gap-2">
+                    ${cards.length ? cards.map(renderLinkedCard).join('') : '<p class="m-0 text-sm text-slate-500">No cards are linked to this appointment yet.</p>'}
                 </div>
             </section>
         `;
@@ -123,32 +131,32 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
         const column = kanbanData?.columns.find((item) => item.id === card.columnId);
         const project = kanbanData?.projects.find((item) => item.id === card.projectId);
         return `
-            <article style="border: 1px solid #e2e8f0; border-left: 4px solid ${escapeHtml(column?.color ?? '#64748b')}; border-radius: 8px; padding: 0.75rem;">
-                <strong>${escapeHtml(card.title)}</strong>
-                ${card.description ? `<p style="margin: 0.35rem 0 0; color: #475569; white-space: pre-wrap;">${escapeHtml(card.description)}</p>` : ''}
-                <div style="margin-top: 0.5rem; color: #64748b; font-size: 0.82rem;">${escapeHtml(project?.name ?? 'Project')} · ${escapeHtml(column?.name ?? 'Column')}${card.dueDate ? ` · Due ${escapeHtml(card.dueDate)}` : ''}</div>
+            <article class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" style="border-left: 4px solid ${escapeHtml(column?.color ?? '#64748b')};">
+                <strong class="text-slate-950">${escapeHtml(card.title)}</strong>
+                ${card.description ? `<p class="mt-1 mb-0 whitespace-pre-wrap text-sm text-slate-600">${escapeHtml(card.description)}</p>` : ''}
+                <div class="mt-2 text-xs font-medium text-slate-500">${escapeHtml(project?.name ?? 'Project')} · ${escapeHtml(column?.name ?? 'Column')}${card.dueDate ? ` · Due ${escapeHtml(card.dueDate)}` : ''}</div>
             </article>
         `;
     }
 
     function renderLinkExisting(cards: Card[]): string {
         return `
-            <form id="link-existing-card" style="display: flex; gap: 0.5rem; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem; align-items: end;" aria-label="Link an existing card to this appointment">
-                <label style="display: grid; gap: 0.3rem; font-weight: 600; color: #334155; flex: 1 1 260px;">Link existing card
-                    <select id="existing-card-select" ${cards.length ? '' : 'disabled'} style="${inputStyle()}">
+            <form id="link-existing-card" class="${panelClass} flex flex-wrap items-end gap-2" aria-label="Link an existing card to this appointment">
+                <label class="grid flex-1 basis-[260px] gap-1.5 text-sm font-semibold text-slate-700">Link existing card
+                    <select id="existing-card-select" ${cards.length ? '' : 'disabled'} class="${inputClass}">
                         ${cards.length ? cards.map((card) => `<option value="${escapeHtml(card.id)}">${escapeHtml(card.title)}</option>`).join('') : '<option>No unlinked cards available</option>'}
                     </select>
                 </label>
-                <button type="submit" ${cards.length ? '' : 'disabled'} style="${buttonStyle('#475569')}">Link card</button>
+                <button type="submit" ${cards.length ? '' : 'disabled'} class="${secondaryButtonClass}">Link card</button>
             </form>
         `;
     }
 
     function renderAppointmentMetadata(appointment: object): string {
         return `
-            <details style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem;">
-                <summary style="cursor: pointer; font-weight: 700;">Appointment metadata stored on linked cards</summary>
-                <pre style="white-space: pre-wrap; overflow-x: auto; font-size: 0.8rem; color: #475569;">${escapeHtml(JSON.stringify(buildAppointmentMetadata(appointment), null, 2))}</pre>
+            <details class="${panelClass}">
+                <summary class="cursor-pointer font-bold text-slate-900">Appointment metadata stored on linked cards</summary>
+                <pre class="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs text-slate-600">${escapeHtml(JSON.stringify(buildAppointmentMetadata(appointment), null, 2))}</pre>
             </details>
         `;
     }
@@ -199,7 +207,7 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     async function linkExistingCard(appointmentId: string, appointmentTitle: string) {
         if (!kanbanData) return;
         const cardId = (element.querySelector('#existing-card-select') as HTMLSelectElement | null)?.value;
-        const card = kanbanData.cards.find((item) => item.id === cardId);
+        const card = activeCards().find((item) => item.id === cardId && !item.churchToolsContext);
         if (!card) return;
         card.churchToolsContext = buildContextLink(appointmentId, appointmentTitle);
         card.updatedAt = new Date().toISOString();
@@ -229,7 +237,8 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
     }
 
     function activeCards(): Card[] {
-        return kanbanData?.cards.filter((card) => !card.archived) ?? [];
+        const activeProjectIds = new Set(activeProjects().map((project) => project.id));
+        return kanbanData?.cards.filter((card) => !card.archived && activeProjectIds.has(card.projectId)) ?? [];
     }
 
     function cardsForAppointment(appointmentId: string): Card[] {
@@ -270,14 +279,6 @@ const appointmentDetailsEntryPoint: EntryPoint<AppointmentDialogDetailData> = ({
 
     function firstValue(record: Record<string, unknown>, keys: string[]): unknown {
         return keys.map((key) => record[key]).find((value) => value !== undefined && value !== null && value !== '');
-    }
-
-    function inputStyle(): string {
-        return 'width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white;';
-    }
-
-    function buttonStyle(color: string): string {
-        return `padding: 0.62rem 0.9rem; border: 1px solid ${color}; border-radius: 8px; background: #fff; color: ${color}; font-weight: 700; cursor: pointer; transition: background 120ms ease, opacity 120ms ease;`;
     }
 
     function createId(prefix: string): string {
