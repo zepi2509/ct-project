@@ -72,4 +72,4 @@ export interface KanbanData {
     settings: KanbanSettings;
 }
 
-export const DEFAULT_COLUMN_NAMES = ['Backlog', 'Todo', 'Doing', 'Review', 'Done'] as const;
+export const DEFAULT_COLUMN_NAMES = ['Backlog', 'Zu erledigen', 'In Arbeit', 'Prüfung', 'Erledigt'] as const;

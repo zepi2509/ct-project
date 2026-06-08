@@ -461,84 +461,91 @@ export function renderUiStyles(): string {
             .ct-move-actions button { width: 1.45rem; height: 1.45rem; background: rgba(248,250,252,.96); box-shadow: inset 0 0 0 1px #e2e8f0; }
             .ct-move-actions button:disabled { display: none; }
 
-            /* ChurchTools-derived UI refresh: visible app chrome, surface depth and denser Kanban cards. */
+            /* ChurchTools Gruppen reference: compact white chrome, rounded-sm controls, c-card-like surfaces. */
             .ct-app-frame {
-                grid-template-rows: 3.75rem 1fr;
-                background:
-                    radial-gradient(circle at top left, rgba(0, 99, 173, .12), transparent 24rem),
-                    linear-gradient(180deg, #f8fbff 0%, #eef3f8 100%);
+                grid-template-rows: 3.5rem 1fr;
+                background: #f1f5f9;
             }
             .ct-module-tabs {
-                padding: 0 1.5rem;
-                border-bottom: 1px solid #dbe4ef;
-                background: linear-gradient(90deg, #ffffff 0%, #f8fbff 55%, #edf6ff 100%);
-                box-shadow: 0 1px 0 rgba(8, 35, 80, .04), 0 12px 32px rgba(8, 35, 80, .06);
+                min-height: 3.5rem;
+                padding: .25rem 1.5rem;
+                border-bottom: 1px solid #e2e8f0;
+                background: #ffffff;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
             }
             .ct-module-tab {
-                position: relative;
-                min-height: 3.75rem;
-                color: #30445f;
-                letter-spacing: -.01em;
+                min-height: 2.5rem;
+                align-self: center;
+                border-bottom: 0;
+                border-radius: .25rem;
+                padding: 0 .75rem;
+                color: #475569;
+                font-size: .94rem;
+                font-weight: 800;
             }
-            .ct-module-tab.is-active { border-bottom-color: #0063ad; color: #001b3f; }
-            .ct-module-tab.is-active::after {
-                content: '';
-                position: absolute;
-                inset-inline: .85rem;
-                bottom: -.0625rem;
-                height: .2rem;
-                border-radius: 999px 999px 0 0;
-                background: #0063ad;
+            .ct-module-tab:hover { background: #f1f5f9; }
+            .ct-module-tab.is-active { border-bottom-color: transparent; color: #0f172a; }
+            .ct-module-icon {
+                width: 1.5rem;
+                height: 1.5rem;
+                border-radius: 0;
+                background: transparent;
+                color: #94a3b8;
+                box-shadow: none;
             }
-            .ct-module-icon, .ct-content-heading-icon {
-                background: linear-gradient(135deg, #0063ad, #4990e2);
-                color: #fff;
-                box-shadow: 0 .35rem 1rem rgba(0, 99, 173, .24);
+            .ct-content-heading-icon {
+                border-radius: 999px;
+                background: #dbeafe;
+                color: #0063ad;
+                box-shadow: none;
             }
+            .ct-module-body { grid-template-columns: 263px minmax(0, 1fr); }
             .ct-sidebar {
-                background: rgba(255, 255, 255, .86);
-                backdrop-filter: blur(8px);
-                box-shadow: inset -1px 0 0 #dbe4ef;
+                border-right: 1px solid #e2e8f0;
+                background: #ffffff;
+                padding: .75rem .5rem;
             }
             .ct-sidebar-section::before {
                 content: 'Projektmanagement';
                 display: block;
-                padding: 0 .65rem .55rem;
-                color: #6b7f99;
-                font-size: .68rem;
-                font-weight: 900;
-                letter-spacing: .12em;
-                text-transform: uppercase;
+                padding: .25rem .75rem .5rem;
+                color: #64748b;
+                font-size: .75rem;
+                font-weight: 700;
             }
             .ct-sidebar-item {
-                border: 1px solid transparent;
-                transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+                min-height: 2.25rem;
+                border-radius: .5rem;
+                padding: .45rem .75rem;
+                color: #0f172a;
+                font-size: .88rem;
+                transition: background 120ms ease, color 120ms ease;
             }
+            .ct-sidebar-item:hover { background: #f1f5f9; }
             .ct-sidebar-item.is-active {
-                border-color: #c8ddff;
-                background: #e7f1ff;
+                background: #dbeafe;
                 color: #003f8f;
-                box-shadow: 0 .25rem .75rem rgba(0, 99, 173, .10);
+                font-weight: 800;
             }
             .ct-content {
-                gap: .9rem;
-                padding: 1.15rem 1.5rem 1.25rem;
+                gap: 1rem;
+                padding: 1rem 1.5rem 1.5rem;
+                background: #f8fafc;
             }
             .ct-content-heading {
-                min-height: 3rem;
-                border: 1px solid #dbe4ef;
-                border-radius: .8rem;
-                background: rgba(255, 255, 255, .82);
-                padding: .65rem .8rem;
-                box-shadow: 0 .5rem 1.5rem rgba(8, 35, 80, .06);
+                min-height: 3.75rem;
+                grid-template-columns: auto minmax(0, 1fr);
+                gap: .75rem;
+                padding: .5rem .25rem;
             }
-            .ct-content-heading h1 { color: #001b3f; font-size: 1.5rem; }
+            .ct-content-heading-icon { width: 2.5rem; height: 2.5rem; }
+            .ct-content-heading h1 { color: #0f172a; font-size: 1.75rem; font-weight: 900; }
+            .ct-content-heading p { grid-column: 2; color: #64748b; font-size: .9rem; }
             .ct-board-toolbar {
-                border: 1px solid #dbe4ef;
-                border-radius: .8rem;
-                background: rgba(255, 255, 255, .88);
-                padding: .7rem;
-                box-shadow: 0 .5rem 1.25rem rgba(8, 35, 80, .06);
+                border: 1px solid #e2e8f0;
+                border-radius: .5rem;
+                background: #ffffff;
+                padding: .5rem;
             }
             .ct-board-select,
             .ct-search-create input,
@@ -546,45 +553,94 @@ export function renderUiStyles(): string {
             .ct-board-tools button,
             .ct-column-meta button,
             .ct-collapse {
-                border-color: #c8d5e6;
-                border-radius: .55rem;
+                border-color: #e2e8f0;
+                border-radius: .25rem;
             }
-            .ct-search-create input { border-right: 1px solid #c8d5e6; border-radius: .55rem 0 0 .55rem; }
-            .ct-search-create button { border-radius: 0 .55rem .55rem 0; background: #0063ad; }
-            .ct-board { gap: .85rem; padding-bottom: .35rem; }
+            .ct-board-select {
+                height: 2.25rem;
+                border: 0;
+                background: #ffffff;
+                color: #0f172a;
+                font-size: .875rem;
+                font-weight: 700;
+            }
+            .ct-search-create {
+                min-height: 2.25rem;
+                align-items: center;
+                border: 1px solid #e2e8f0;
+                border-radius: .25rem;
+                background: #ffffff;
+            }
+            .ct-search-create::before {
+                left: .75rem;
+                width: .85rem;
+                height: .85rem;
+                border-color: #94a3b8;
+            }
+            .ct-search-create::after {
+                left: 1.42rem;
+                top: 1.37rem;
+                width: .38rem;
+                background: #94a3b8;
+            }
+            .ct-search-create input {
+                height: 1.75rem;
+                border: 0;
+                border-radius: .25rem 0 0 .25rem;
+                background: #ffffff;
+                color: #0f172a;
+                padding: .25rem .5rem .25rem 2.25rem;
+                font-size: 1rem;
+            }
+            .ct-search-create button {
+                height: 1.75rem;
+                min-width: 1.75rem;
+                margin-right: .25rem;
+                border: 0;
+                border-radius: .25rem;
+                background: transparent;
+                color: #64748b;
+            }
+            .ct-search-create button:hover { background: #f1f5f9; color: #0063ad; }
+            .ct-board-tools button {
+                width: 2rem;
+                height: 2rem;
+                border: 0;
+                background: transparent;
+                color: #64748b;
+            }
+            .ct-board-tools button:hover { background: #f1f5f9; color: #0063ad; }
+            .ct-board { gap: .75rem; padding-bottom: .35rem; }
             .ct-column {
-                border-color: #cfd9e8;
-                border-radius: .75rem;
-                background: #f1f5f9;
-                box-shadow: 0 .5rem 1.5rem rgba(8, 35, 80, .08);
+                border-color: #e2e8f0;
+                border-radius: .5rem;
+                background: #eef2f7;
+                box-shadow: none;
             }
-            .ct-column::before { height: .28rem; }
-            .ct-column-header { padding: .55rem .65rem; }
-            .ct-column-title { font-size: .9rem; color: #001b3f; }
+            .ct-column::before { height: .2rem; }
+            .ct-column-header { padding: .5rem .55rem; }
+            .ct-column-title { font-size: .88rem; color: #0f172a; }
             .ct-task-card {
-                border-color: #dbe4ef;
-                border-radius: .65rem;
-                box-shadow: 0 .15rem .45rem rgba(8, 35, 80, .08);
-            }
-            .ct-task-card::before {
-                content: '';
-                position: absolute;
-                inset-block: .65rem;
-                left: 0;
-                width: .2rem;
-                border-radius: 0 999px 999px 0;
-                background: #0063ad;
-                opacity: .72;
+                border-color: #e2e8f0;
+                border-radius: .25rem;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
             }
             .ct-task-card:hover, .ct-task-card:focus-within {
-                border-color: #9fc2ec;
-                box-shadow: 0 .55rem 1.15rem rgba(8, 35, 80, .14);
-                transform: translateY(-1px);
+                border-color: #94a3b8;
+                background: #f8fafc;
+                box-shadow: 0 2px 4px rgba(15, 23, 42, .08);
             }
-            .ct-label { background: color-mix(in srgb, var(--ct-label-color, #0063ad) 12%, white); }
+            .ct-task-title { color: #0f172a; font-size: .9rem; }
+            .ct-task-description, .ct-task-meta, .ct-card-ref { color: #64748b; }
+            .ct-label {
+                border-radius: .375rem;
+                background: color-mix(in srgb, var(--ct-label-color, #0063ad) 10%, white);
+                color: #475569;
+            }
             .card.border, .ct-projects-panel .card.border {
-                border-color: #dbe4ef;
-                box-shadow: 0 .4rem 1.1rem rgba(8, 35, 80, .06);
+                border-color: #e2e8f0;
+                border-radius: .5rem;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
             }
             @media (max-width: 900px) {
                 .ct-module-body { grid-template-columns: 1fr; }

@@ -10,9 +10,9 @@ import {
 import { DEFAULT_COLUMN_NAMES, type Board, type Card, type KanbanColumn, type KanbanData, type Label, type Project } from '../domain/kanban';
 
 const MODULE_NAME = 'ChurchTools Projects';
-const MODULE_DESCRIPTION = 'Project boards, task cards, labels, and ChurchTools context links.';
+const MODULE_DESCRIPTION = 'Projektboards, Aufgabenkarten, Labels und ChurchTools-Kontextlinks.';
 const DATA_CATEGORY_SHORTY = 'kanban-data';
-const DATA_CATEGORY_NAME = 'Kanban Data';
+const DATA_CATEGORY_NAME = 'Kanban-Daten';
 const DATA_VALUE_KEY = 'kanban-state';
 
 interface StoredKanbanValue {
@@ -90,7 +90,7 @@ export class KanbanStorageService {
                 customModuleId: this.module.id,
                 name: DATA_CATEGORY_NAME,
                 shorty: DATA_CATEGORY_SHORTY,
-                description: 'Serialized Kanban project management data.',
+                description: 'Serialisierte Kanban-Projektmanagement-Daten.',
             }, this.module.id);
         }
     }
@@ -99,8 +99,8 @@ export class KanbanStorageService {
 export function createSeedKanbanData(now = new Date().toISOString()): KanbanData {
     const project: Project = {
         id: 'project-default',
-        name: 'Church Projects',
-        description: 'Default project for getting started with Kanban work tracking.',
+        name: 'ChurchTools Projekte',
+        description: 'Standardprojekt zum Einstieg in die Kanban-Arbeit.',
         createdAt: now,
         updatedAt: now,
         archived: false,
@@ -109,7 +109,7 @@ export function createSeedKanbanData(now = new Date().toISOString()): KanbanData
     const board: Board = {
         id: 'board-default',
         projectId: project.id,
-        name: 'Default Board',
+        name: 'Standard-Board',
         columnIds: DEFAULT_COLUMN_NAMES.map((name) => columnIdFor(name)),
         createdAt: now,
         updatedAt: now,
@@ -121,21 +121,21 @@ export function createSeedKanbanData(now = new Date().toISOString()): KanbanData
         name,
         order: index,
         color: ['#64748b', '#2563eb', '#f59e0b', '#8b5cf6', '#16a34a'][index] ?? '#64748b',
-        isDoneColumn: name === 'Done',
+        isDoneColumn: name === 'Erledigt',
     }));
 
     const labels: Label[] = [
-        { id: 'label-important', projectId: project.id, name: 'Important', color: '#dc2626' },
-        { id: 'label-event', projectId: project.id, name: 'Event', color: '#2563eb' },
+        { id: 'label-important', projectId: project.id, name: 'Wichtig', color: '#dc2626' },
+        { id: 'label-event', projectId: project.id, name: 'Termin', color: '#2563eb' },
     ];
 
     const cards: Card[] = [{
         id: 'card-welcome',
         projectId: project.id,
         boardId: board.id,
-        columnId: columnIdFor('Todo'),
-        title: 'Welcome to Kanban',
-        description: 'Use this board to track projects and tasks for your church team.',
+        columnId: columnIdFor('Zu erledigen'),
+        title: 'Willkommen im Kanban-Board',
+        description: 'Nutze dieses Board, um Projekte und Aufgaben im Gemeindeteam zu verfolgen.',
         assigneePersonId: null,
         dueDate: null,
         labelIds: ['label-important'],
@@ -159,7 +159,7 @@ export function createSeedKanbanData(now = new Date().toISOString()): KanbanData
 
 function normalizeKanbanData(data: KanbanData | undefined): KanbanData {
     const seed = createSeedKanbanData();
-    return {
+    const normalized: KanbanData = {
         projects: data?.projects?.length ? data.projects : seed.projects,
         boards: data?.boards?.length ? data.boards : seed.boards,
         columns: data?.columns?.length ? data.columns : seed.columns,
@@ -169,6 +169,32 @@ function normalizeKanbanData(data: KanbanData | undefined): KanbanData {
             contextualIntegrationsEnabled: data?.settings?.contextualIntegrationsEnabled ?? true,
         },
     };
+
+    localizeLegacySeedData(normalized);
+    return normalized;
+}
+
+function localizeLegacySeedData(data: KanbanData): void {
+    data.projects.forEach((project) => {
+        if (project.id === 'project-default' && project.name === 'Church Projects') project.name = 'ChurchTools Projekte';
+        if (project.description === 'Default project for getting started with Kanban work tracking.') project.description = 'Standardprojekt zum Einstieg in die Kanban-Arbeit.';
+    });
+    data.boards.forEach((board) => {
+        if (board.name === 'Default Board') board.name = 'Standard-Board';
+    });
+    const columnNames: Record<string, string> = { Todo: 'Zu erledigen', Doing: 'In Arbeit', Review: 'Prüfung', Done: 'Erledigt' };
+    data.columns.forEach((column) => {
+        column.name = columnNames[column.name] ?? column.name;
+        if (column.name === 'Erledigt') column.isDoneColumn = true;
+    });
+    data.labels.forEach((label) => {
+        if (label.name === 'Important') label.name = 'Wichtig';
+        if (label.name === 'Event') label.name = 'Termin';
+    });
+    data.cards.forEach((card) => {
+        if (card.title === 'Welcome to Kanban') card.title = 'Willkommen im Kanban-Board';
+        if (card.description === 'Use this board to track projects and tasks for your church team.') card.description = 'Nutze dieses Board, um Projekte und Aufgaben im Gemeindeteam zu verfolgen.';
+    });
 }
 
 function columnIdFor(name: string): string {

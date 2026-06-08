@@ -127,7 +127,7 @@ export function renderConfirmDialog(options: ConfirmDialogOptions): string {
                         <p id="ct-projects-confirm-description" class="mt-2 mb-0 text-sm text-base-content/65">${escapeHtml(options.message)}</p>
                     </div>
                     <div class="flex flex-wrap justify-end gap-2">
-                        <button type="button" data-dialog-action="cancel" class="${secondaryButtonClass}">${escapeHtml(options.cancelLabel ?? 'Cancel')}</button>
+                        <button type="button" data-dialog-action="cancel" class="${secondaryButtonClass}">${escapeHtml(options.cancelLabel ?? 'Abbrechen')}</button>
                         <button type="button" data-dialog-action="confirm" class="${confirmTone}">${escapeHtml(options.confirmLabel)}</button>
                     </div>
                 </div>
